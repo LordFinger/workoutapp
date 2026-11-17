@@ -44,6 +44,7 @@ function defaultState() {
     program: 'ul',                    // key of PROGRAMS
     schedule: Object.assign({}, DEFAULT_SCHEDULE),
     videos: {},                       // exercise name -> YouTube id chosen by the user
+    sessionEdits: {},                 // session id -> { name, exercises[] } the user changed
     sessionOverride: {},              // date -> session id | 'rest'
     targets: { kcal: 2100, p: 175, c: 175, f: 78 },
     workouts: {},                     // date -> { sets: {exId: [{lb,reps,done}]}, swaps: {exId: name} }
@@ -61,7 +62,7 @@ function normalize(o) {
   s.targets = Object.assign({}, d.targets, (o && o.targets) || {});
   s.schedule = Object.assign({}, d.schedule, (o && o.schedule) || {});
   if (!PROGRAMS[s.program]) s.program = 'ul';
-  ['sessionOverride', 'workouts', 'food', 'measures', 'videos'].forEach((k) => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
+  ['sessionOverride', 'workouts', 'food', 'measures', 'videos', 'sessionEdits'].forEach((k) => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
   ['foods', 'weights'].forEach((k) => { if (!Array.isArray(s[k])) s[k] = []; });
   return s;
 }
@@ -76,7 +77,32 @@ function load() {
 
 let S = load();
 
+// User edits to the program live in S.sessionEdits; SESSIONS is rebuilt from the defaults plus those edits.
+const BASE_SESSIONS = JSON.parse(JSON.stringify(SESSIONS));
+function applySessionEdits() {
+  Object.keys(BASE_SESSIONS).forEach((k) => {
+    const base = JSON.parse(JSON.stringify(BASE_SESSIONS[k]));
+    const e = S.sessionEdits && S.sessionEdits[k];
+    if (e && Array.isArray(e.exercises)) {
+      base.exercises = JSON.parse(JSON.stringify(e.exercises));
+      if (e.name) base.name = e.name;
+    }
+    SESSIONS[k] = base;
+  });
+}
+applySessionEdits();
+
+// Change a session (first edit copies it into S.sessionEdits).
+function editSession(sid, fn) {
+  if (!S.sessionEdits[sid]) {
+    S.sessionEdits[sid] = { name: SESSIONS[sid].name, exercises: JSON.parse(JSON.stringify(SESSIONS[sid].exercises)) };
+  }
+  fn(S.sessionEdits[sid]);
+  save();
+}
+
 function save() {
+  applySessionEdits();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
   } catch (e) {
@@ -195,6 +221,27 @@ function weekStrip(d) {
       '<span class="dc-day">' + DAY_NAMES[i] + '</span><span class="dc-ses">' + (known ? esc(SHORT[sid] || SESSIONS[sid].name) : 'Rest') + '</span></button>';
   }).join('') + '</div>';
 }
+
+function moveDay(from, to) {
+  if (from === to || from < 0 || to < 0 || from > 6 || to > 6) return;
+  const vals = DAY_ORDER.map((i) => S.schedule[i] || null);
+  vals.splice(to, 0, vals.splice(from, 1)[0]);
+  DAY_ORDER.forEach((i, k) => { S.schedule[i] = vals[k]; });
+  delete S.sessionOverride[todayStr()];          // let the moved plan show up today
+  save();
+  render();
+}
+function moveEx(sid, from, to) {
+  if (!SESSIONS[sid] || from === to || from < 0 || to < 0) return;
+  const n = SESSIONS[sid].exercises.length;
+  if (from >= n || to >= n) return;
+  editSession(sid, (e) => { e.exercises.splice(to, 0, e.exercises.splice(from, 1)[0]); });
+  render();
+}
+const sortHandlers = {
+  days: (a, b) => moveDay(a, b),
+  ex: (a, b, sid) => moveEx(sid, a, b)
+};
 
 function viewToday() {
   const d = todayStr();
@@ -401,6 +448,41 @@ function viewNutrition() {
 }
 
 // ----- program -----
+function exMeta(ex) {
+  return ex.sets + ' × ' + ex.reps + (ex.unit === 'sec' ? ' s' : '') + ' · ' + ex.rest + 's';
+}
+
+function viewEdit(sid) {
+  const s = SESSIONS[sid];
+  if (!s) return '<div class="screen"><a class="back" href="#/program">‹ Program</a><p>Session not found.</p></div>';
+  let html = '<div class="screen"><div class="head-row"><a class="back" href="#/program">‹ Program</a>' + (S.sessionEdits[sid] ? '<span class="chip">Edited</span>' : '') + '</div>';
+  html += '<div class="head"><h1 class="title">' + esc(s.name) + '</h1><div class="subtitle">' + esc(s.focus) + '</div></div>';
+  html += '<div class="note">Hold the ⠿ handle and drag an exercise to move it. Tap an exercise to change sets, reps, rest or notes. Changes apply to future workouts; logged history stays as it is.</div>';
+  html += '<div class="card flush" data-sort-list="ex:' + sid + '">' + s.exercises.map((ex) =>
+    '<div class="row sortable" data-sort-item><span class="grip" data-grip role="button" aria-label="Drag to move ' + esc(ex.name) + '">⠿</span>' +
+    '<button class="rowbtn" data-act="edit-ex" data-sid="' + sid + '" data-id="' + ex.id + '"><span class="grow">' + esc(ex.name) + '</span><span class="meta">' + esc(exMeta(ex)) + '</span></button></div>').join('') + '</div>';
+  html += '<button class="btn cta" data-act="add-ex" data-sid="' + sid + '">+ Add exercise</button>';
+  html += '<button class="btn secondary" style="margin-top:8px" data-act="rename-session" data-sid="' + sid + '">Rename session</button>';
+  if (S.sessionEdits[sid]) html += '<button class="link-btn" style="color:#A32A0B;margin-top:8px" data-act="reset-session" data-sid="' + sid + '">Reset to the original program</button>';
+  html += '</div>';
+  return html;
+}
+
+function exForm(sid, ex) {
+  const e = ex || { id: '', name: '', sets: 3, reps: '8–12', rest: 90, unit: '', note: '' };
+  return '<form data-form="edit-ex" data-sid="' + esc(sid) + '" data-id="' + esc(e.id) + '" autocomplete="off">' +
+    '<label class="field" for="x-name">Exercise name</label><input class="input" id="x-name" name="name" value="' + esc(e.name) + '" maxlength="60">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
+    '<div><label class="field" for="x-sets">Sets</label><input class="input" id="x-sets" name="sets" inputmode="numeric" value="' + esc(e.sets) + '"></div>' +
+    '<div><label class="field" for="x-reps">Reps</label><input class="input" id="x-reps" name="reps" value="' + esc(e.reps) + '" maxlength="10"></div>' +
+    '<div><label class="field" for="x-rest">Rest, s</label><input class="input" id="x-rest" name="rest" inputmode="numeric" value="' + esc(e.rest) + '"></div></div>' +
+    '<label class="field" style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="timed"' + (e.unit === 'sec' ? ' checked' : '') + '> Timed exercise (log seconds instead of reps)</label>' +
+    '<label class="field" for="x-note">Note (optional)</label><input class="input" id="x-note" name="note" value="' + esc(e.note || '') + '" maxlength="140">' +
+    '<button class="btn cta" type="submit">Save</button>' +
+    (e.id ? '<button class="btn danger" style="margin-top:8px" type="button" data-act="del-ex" data-sid="' + esc(sid) + '" data-id="' + esc(e.id) + '">Delete exercise</button>' : '') +
+    '</form>';
+}
+
 function viewProgram() {
   const wk = weekInfo();
   const d = todayStr();
@@ -415,19 +497,21 @@ function viewProgram() {
   }
   html += '</ul><div class="note">Weeks 7–8 are deload: cut weight by 40–50% and do 2 sets per exercise.' + (wk.over ? ' Your 8-week cycle is complete: change the start date below to begin a new one.' : '') + '</div>';
 
-  html += '<div class="section-label">Week ' + Math.min(wk.week, CYCLE_WEEKS) + '</div><div class="card flush">';
-  const order = [1, 2, 3, 4, 5, 6, 0];
+  html += '<div class="section-label">Week ' + Math.min(wk.week, CYCLE_WEEKS) + '</div>' +
+    '<div class="note" style="margin:-4px 0 8px">Hold the ⠿ handle and drag a day to move it to any other day.</div><div class="card flush" data-sort-list="days">';
+  const order = DAY_ORDER;
   const names = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 0: 'Sun' };
   const todayIdx = parseDate(d).getDay();
   order.forEach((idx) => {
     const sid = S.schedule[idx];
     const s = sid && SESSIONS[sid];
-    html += (s ? '<button class="row" style="width:100%;border:none;border-top:1px solid var(--line-soft);background:#fff;text-align:left" data-act="view-session" data-id="' + sid + '">' : '<div class="row">') +
+    html += '<div class="row sortable" data-sort-item><span class="grip" data-grip role="button" aria-label="Drag to move ' + names[idx] + '">⠿</span>' +
+      (s ? '<button class="rowbtn days" data-act="view-session" data-id="' + sid + '">' : '<div class="rowbtn days">') +
       '<span class="day-name"' + (idx === todayIdx ? ' style="color:var(--accent)"' : '') + '>' + names[idx] + '</span>' +
       '<span class="grow" style="' + (s ? 'font-weight:600' : 'color:var(--muted);font-weight:400') + '">' + (s ? esc(s.name) : 'Rest') + '</span>' +
       (s ? '<span class="meta">' + esc(s.focus) + '</span>' : '') +
       (idx === todayIdx ? '<span class="pill">Today</span>' : '') +
-      (s ? '</button>' : '</div>');
+      (s ? '</button>' : '</div>') + '</div>';
   });
   html += '</div>';
 
@@ -621,6 +705,7 @@ function render() {
     case 'log': html = viewLog(r.args[0]); break;
     case 'nutrition': html = viewNutrition(); break;
     case 'program': html = viewProgram(); break;
+    case 'edit': html = viewEdit(r.args[0]); break;
     case 'body': html = viewBody(); break;
     default: html = viewToday();
   }
@@ -628,7 +713,7 @@ function render() {
   app.innerHTML = html;
   const key = r.name + '/' + (r.args[0] || '');
   if (key !== lastRoute) { window.scrollTo(0, 0); lastRoute = key; } else { window.scrollTo(0, y); }
-  const tab = r.name === 'log' ? 'today' : r.name;
+  const tab = r.name === 'log' ? 'today' : r.name === 'edit' ? 'program' : r.name;
   document.querySelectorAll('.tabbar a').forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -859,7 +944,8 @@ const actions = {
     const s = SESSIONS[el.dataset.id];
     openSheet(s.name, '<div class="subtitle" style="font-size:15px">' + esc(s.focus) + '</div><ul class="ex-list">' +
       s.exercises.map((e) => '<li><span>' + esc(e.name) + '</span><span>' + e.sets + ' × ' + esc(e.reps) + (e.unit === 'sec' ? ' s' : '') + '</span></li>').join('') + '</ul>' +
-      '<button class="btn cta" data-act="use-today" data-id="' + el.dataset.id + '">Do this session today</button>');
+      '<button class="btn cta" data-act="use-today" data-id="' + el.dataset.id + '">Do this session today</button>' +
+      '<button class="btn secondary" style="margin-top:8px" data-act="edit-session" data-id="' + el.dataset.id + '">Edit exercises</button>');
   },
   'edit-day': (el) => {
     const i = Number(el.dataset.day);
@@ -876,6 +962,37 @@ const actions = {
     save();
     closeSheet();
     toast(DAY_LONG[i] + ': ' + (S.schedule[i] ? SESSIONS[S.schedule[i]].name : 'Rest day'));
+    render();
+  },
+  'edit-session': (el) => {
+    if (!SESSIONS[el.dataset.id]) return;
+    location.hash = '#/edit/' + el.dataset.id;
+  },
+  'edit-ex': (el) => {
+    const found = findEx(el.dataset.id);
+    if (!found) return;
+    openSheet('Edit exercise', exForm(el.dataset.sid, found.ex));
+  },
+  'add-ex': (el) => { openSheet('Add exercise', exForm(el.dataset.sid, null)); },
+  'del-ex': (el) => {
+    const sid = el.dataset.sid;
+    if (!SESSIONS[sid] || SESSIONS[sid].exercises.length <= 1) { toast('A session needs at least one exercise'); return; }
+    if (!confirm('Delete this exercise from the session? Logged history is kept.')) return;
+    editSession(sid, (e) => { e.exercises = e.exercises.filter((x) => x.id !== el.dataset.id); });
+    closeSheet();
+    render();
+  },
+  'rename-session': (el) => {
+    const sid = el.dataset.sid;
+    if (!SESSIONS[sid]) return;
+    openSheet('Rename session', '<form data-form="session-name" data-sid="' + esc(sid) + '" autocomplete="off">' +
+      '<label class="field" for="s-name">Session name</label><input class="input" id="s-name" name="name" value="' + esc(SESSIONS[sid].name) + '" maxlength="30">' +
+      '<button class="btn cta" type="submit">Save</button></form>');
+  },
+  'reset-session': (el) => {
+    if (!confirm('Reset this session to the original program? Your edits to it will be lost (logged history is kept).')) return;
+    delete S.sessionEdits[el.dataset.sid];
+    save();
     render();
   },
   'use-today': (el) => {
@@ -1022,6 +1139,34 @@ document.addEventListener('submit', (e) => {
     save();
     closeSheet();
     render();
+  } else if (kind === 'edit-ex') {
+    const name = form.elements.name.value.trim();
+    if (!name) { toast('Give the exercise a name'); return; }
+    const sets = Math.min(10, Math.max(1, Math.round(num(form.elements.sets.value) || 3)));
+    const reps = form.elements.reps.value.trim() || '8–12';
+    const rest = Math.min(600, Math.max(15, Math.round(num(form.elements.rest.value) || 90)));
+    const unit = form.elements.timed.checked ? 'sec' : '';
+    const note = form.elements.note.value.trim();
+    const id = form.dataset.id;
+    editSession(form.dataset.sid, (e) => {
+      const ex = id ? e.exercises.find((x) => x.id === id) : null;
+      if (ex) {
+        Object.assign(ex, { name, sets, reps, rest, note });
+        if (unit) ex.unit = unit; else delete ex.unit;
+      } else {
+        const n = { id: 'x' + Date.now().toString(36), name, sets, reps, rest, note, alts: [] };
+        if (unit) n.unit = unit;
+        e.exercises.push(n);
+      }
+    });
+    closeSheet();
+    render();
+  } else if (kind === 'session-name') {
+    const name = form.elements.name.value.trim();
+    if (!name) { toast('Give the session a name'); return; }
+    editSession(form.dataset.sid, (e) => { e.name = name; });
+    closeSheet();
+    render();
   } else if (kind === 'video-link') {
     const raw = form.elements.link.value.trim();
     const name = form.dataset.name;
@@ -1042,6 +1187,60 @@ document.addEventListener('submit', (e) => {
     render();
   }
 });
+
+// ---- Drag to reorder: hold the grip handle of a row and move it up or down ----
+function dropIndex(rects, from, dy) {
+  const c = rects[from].top + rects[from].height / 2 + dy;
+  const last = rects[rects.length - 1];
+  if (c < rects[0].top) return 0;
+  if (c >= last.top + last.height) return rects.length - 1;
+  for (let i = 0; i < rects.length; i++) if (c >= rects[i].top && c < rects[i].top + rects[i].height) return i;
+  return from;
+}
+let dragState = null;
+document.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest && e.target.closest('[data-grip]');
+  if (!grip) return;
+  const item = grip.closest('[data-sort-item]');
+  const list = item && item.closest('[data-sort-list]');
+  if (!list) return;
+  e.preventDefault();
+  const items = Array.from(list.querySelectorAll('[data-sort-item]'));
+  const rects = items.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, height: r.height }; });
+  const from = items.indexOf(item);
+  dragState = { list, items, rects, from, to: from, y0: e.clientY, id: e.pointerId };
+  item.classList.add('dragging');
+  try { grip.setPointerCapture(e.pointerId); } catch (err) { /* not supported */ }
+});
+document.addEventListener('pointermove', (e) => {
+  if (!dragState || (e.pointerId !== undefined && dragState.id !== undefined && e.pointerId !== dragState.id)) return;
+  e.preventDefault();
+  const dy = e.clientY - dragState.y0;
+  const { items, rects, from } = dragState;
+  items[from].style.transform = 'translateY(' + dy + 'px)';
+  const to = dropIndex(rects, from, dy);
+  dragState.to = to;
+  const h = rects[from].height;
+  items.forEach((el, i) => {
+    if (i === from) return;
+    let shift = 0;
+    if (from < to && i > from && i <= to) shift = -h;
+    if (from > to && i < from && i >= to) shift = h;
+    el.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+  });
+}, { passive: false });
+function endDrag() {
+  if (!dragState) return;
+  const st = dragState;
+  dragState = null;
+  st.items.forEach((el) => { el.style.transform = ''; el.classList.remove('dragging'); });
+  if (st.to !== st.from) {
+    const parts = String(st.list.dataset.sortList).split(':');
+    if (sortHandlers[parts[0]]) sortHandlers[parts[0]](st.from, st.to, parts[1]);
+  }
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
 
 window.addEventListener('hashchange', () => { closeSheet(); ui.video = null; render(); });
 

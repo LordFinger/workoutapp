@@ -220,3 +220,11 @@ a.swap-row { text-decoration: none; }
 .daychip.rest .dc-ses { font-weight: 500; color: #8A8E85; }
 .daychip.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .daychip.today .dc-day { color: var(--accent); }
+
+/* Drag to reorder */
+.row.sortable { padding-left: 0; background: #fff; position: relative; transition: transform .15s ease; }
+.row.sortable.dragging { z-index: 5; transition: none; box-shadow: 0 6px 18px rgba(0,0,0,.18); border-radius: 12px; }
+.grip { flex: none; width: 44px; height: 48px; display: flex; align-items: center; justify-content: center; color: #9A9D93; font-size: 22px; line-height: 1; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.rowbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px 0 0; background: none; border: none; text-align: left; font: inherit; color: inherit; }
+.rowbtn.days .grow { flex: none; }
+.rowbtn.days .meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
