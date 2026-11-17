@@ -181,6 +181,21 @@ function lastTimeText(lt, unit) {
 // ---------------------------------------------------------------------------
 // Views
 // ---------------------------------------------------------------------------
+// Weekly plan strip: seven day chips (Mon-Sun); tapping one opens a picker to set that weekday's session.
+const SHORT = { upperA: 'Upper A', lowerA: 'Lower A', upperB: 'Upper B', lowerB: 'Lower B', fullA: 'Full A', fullB: 'Full B', fullC: 'Full C', rehab: 'Care' };
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function weekStrip(d) {
+  const today = parseDate(d).getDay();
+  return '<div class="weekstrip" role="group" aria-label="Weekly plan">' + DAY_ORDER.map((i) => {
+    const sid = S.schedule[i];
+    const known = sid && SESSIONS[sid];
+    return '<button class="daychip' + (i === today ? ' today' : '') + (known ? '' : ' rest') + '" data-act="edit-day" data-day="' + i + '" aria-label="' + DAY_LONG[i] + ': ' + (known ? esc(SESSIONS[sid].name) : 'Rest') + '. Tap to change">' +
+      '<span class="dc-day">' + DAY_NAMES[i] + '</span><span class="dc-ses">' + (known ? esc(SHORT[sid] || SESSIONS[sid].name) : 'Rest') + '</span></button>';
+  }).join('') + '</div>';
+}
+
 function viewToday() {
   const d = todayStr();
   const wk = weekInfo();
@@ -191,6 +206,8 @@ function viewToday() {
   html += '<div class="head"><div class="eyebrow">Week ' + wk.week + (wk.over ? ' · cycle complete' : '') + ' · ' + esc(weekday(d)) + '</div>';
   html += '<h1 class="title">' + (sess ? esc(sess.name) : 'Rest day') + '</h1>';
   html += '<div class="subtitle">' + (sess ? esc(sess.focus) : 'Recovery is when the muscles grow.') + '</div></div>';
+
+  html += weekStrip(d);
 
   if (wk.deload) {
     html += '<div class="banner">Deload week: use 40–50% less weight and do 2 sets per exercise.</div>';
@@ -843,6 +860,23 @@ const actions = {
     openSheet(s.name, '<div class="subtitle" style="font-size:15px">' + esc(s.focus) + '</div><ul class="ex-list">' +
       s.exercises.map((e) => '<li><span>' + esc(e.name) + '</span><span>' + e.sets + ' × ' + esc(e.reps) + (e.unit === 'sec' ? ' s' : '') + '</span></li>').join('') + '</ul>' +
       '<button class="btn cta" data-act="use-today" data-id="' + el.dataset.id + '">Do this session today</button>');
+  },
+  'edit-day': (el) => {
+    const i = Number(el.dataset.day);
+    const cur = S.schedule[i] && SESSIONS[S.schedule[i]] ? S.schedule[i] : 'rest';
+    const opt = (id, label) => '<button class="swap-row" data-act="set-day-plan" data-day="' + i + '" data-id="' + id + '"><span>' + esc(label) + '</span><span>' + (cur === id ? '✓ Selected' : 'Select') + '</span></button>';
+    openSheet(DAY_LONG[i] + ' plan', '<div class="note" style="margin-bottom:6px">Applies to every ' + DAY_LONG[i] + ' until you change it.</div>' +
+      opt('rest', 'Rest day') + Object.keys(SESSIONS).map((k) => opt(k, SESSIONS[k].name)).join(''));
+  },
+  'set-day-plan': (el) => {
+    const i = Number(el.dataset.day);
+    const id = el.dataset.id;
+    S.schedule[i] = id === 'rest' ? null : (SESSIONS[id] ? id : null);
+    if (parseDate(todayStr()).getDay() === i) delete S.sessionOverride[todayStr()];   // let the new plan show up today
+    save();
+    closeSheet();
+    toast(DAY_LONG[i] + ': ' + (S.schedule[i] ? SESSIONS[S.schedule[i]].name : 'Rest day'));
+    render();
   },
   'use-today': (el) => {
     if (!SESSIONS[el.dataset.id]) return;

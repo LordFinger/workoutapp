@@ -211,3 +211,12 @@ a.swap-row { text-decoration: none; }
 .ex-list li span:last-child { color: var(--muted); white-space: nowrap; }
 .note { margin-top: 8px; font-size: 14px; color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Weekly plan strip on the Workout tab */
+.weekstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 0 0 14px; }
+.daychip { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; min-width: 0; background: #fff; border: 1px solid #DAD6CC; border-radius: 12px; font: inherit; color: var(--ink); cursor: pointer; }
+.daychip .dc-day { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6B6F66; }
+.daychip .dc-ses { font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.daychip.rest .dc-ses { font-weight: 500; color: #8A8E85; }
+.daychip.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.daychip.today .dc-day { color: var(--accent); }
