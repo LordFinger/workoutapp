@@ -1,28 +1,21 @@
 # Gym Tracker
 
-Offline-first workout, nutrition and body-measurement log for iPhone. No account, no server:
-all data is stored on the device (localStorage) and can be exported to a JSON backup.
+Offline-first workout, nutrition, recovery and body-measurement journal. The app stores the device journal in localStorage and supports JSON backups.
 
-## Put it online once (HTTPS is required for offline mode)
-Upload this folder to any static host, for example Netlify Drop (drag the folder or the zip to
-https://app.netlify.com/drop) or GitHub Pages.
+## Installation
 
-## Install on iPhone
-1. Open the site in Safari (once, with internet).
-2. Share button -> Add to Home Screen.
-3. Open it from the home screen icon. It now works without internet.
+Host the code on GitHub Pages or another HTTPS static host. Open the site in Safari on iPhone, then use Share → Add to Home Screen. The service worker keeps the app available offline.
 
-## Files
-- `index.html`, `styles.css`, `app.js`: the app
-- `program.js`: the training program (edit exercises, sets, reps here)
-- `sw.js`: offline cache. Bump `CACHE_VERSION` after changing any file so phones update
-- `manifest.webmanifest`, `icons/`, `fonts/`: home-screen install assets
+## Private nutrition inbox
 
-## Units
-Each exercise screen has a technique video (YouTube, needs internet only for the video). Program tab: switch between Upper/Lower and Full body, and open the Shoulder care routine.
+ChatGPT-generated entries are stored separately in the private repository `LordFinger/workoutapp-data`, as `nutrition/YYYY-MM-DD.json`. No personal nutrition data should be committed to this public source repository.
 
-Exercise weights are in lb, body weight in kg, measurements in cm.
+Create a fine-grained GitHub personal access token for **only** the data repository, granting Contents: Read-only. In the app, open Nutrition → Import from ChatGPT → Download from private GitHub. Enter the token directly into the app and select the journal date. Review and save the desired entries. The token remains in memory only, is sent only to GitHub's HTTPS API, and can be forgotten in the inbox dialog. Re-enter it after restarting the app. Never commit or share it.
 
-## Backups
-Program tab -> Export backup. Import restores it. Do this every couple of weeks and before
-deleting the app: removing the icon removes the data.
+The inbox is one-way: entries are downloaded and reviewed before adding them to the local journal. Existing records are not replaced. The app does not upload local training, measurement, or food history to GitHub automatically.
+
+See [GitHub's fine-grained personal access token documentation](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens).
+
+## Backups and updates
+
+Export a JSON backup from Settings periodically and before removing the home-screen app. Importing a backup replaces the local journal after confirmation. Bump the cache version in `sw.js` after modifying the offline assets.
