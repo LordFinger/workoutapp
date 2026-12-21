@@ -7,11 +7,11 @@ const shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
 const weekday=d=>new Date(d).getUTCDay()
 const weekStart=()=>shift(date.value,-((weekday(date.value)+6)%7))
 const programs=()=>({...SESSIONS,...prefs.custom})
-const quickNames=['Push-ups','Pull-ups','One-arm dumbbell row']
+const quickNames=['Push-ups','Pull-ups','Dumbbell lateral raises','Kettlebell upright row','Kettlebell goblet squat','Kettlebell overhead swing','Kettlebell sumo squat','Single-arm dumbbell curl']
 const demo={...VIDEOS,'Push-ups':'IODxDxX7oi4','Pull-ups':'eGo4IYlbE5g','Dumbbell curl':'ykJmrZ5v0Oo'}
 for(const group of choices)for(const [name,id] of group)demo[name]=id
 Object.assign(demo,{'Assisted pull-ups':'lgE47t3dr2Q','Pull-ups with a band':'B_VkNQS5YLs','Bent-over dumbbell row':'6gvmcqr226U','Dumbbell external rotation, very light':'D6FJe6rFuY0'})
-const library=[...new Set([...quickNames,'Dumbbell curl',...Object.keys(demo)])]
+const library=[...new Set([...quickNames,'One-arm dumbbell row','Dumbbell curl',...Object.keys(demo)])]
 const info=name=>Object.values(SESSIONS).flatMap(s=>s.exercises).find(e=>e.name===name)||{name,sets:3,reps:10,rest:90,alts:[]}
 const opts=(items,current)=>items.map(n=>`<option ${n===current?'selected':''}>${esc(n)}</option>`).join('')
 function popup(title,html){
@@ -58,7 +58,7 @@ try{readGymTracker()}catch{document.querySelector('#warning').textContent='Previ
 for(const [name,id] of Object.entries(prefs.videos||{}))if(/^[A-Za-z0-9_-]{11}$/.test(id))demo[name]=id
 for(const d of Object.values(db)){
  migrate(d)
- for(const item of [...(d.items||[]),...d.archive])if(!library.includes(item.name))library.push(item.name)
+ for(const item of [...(d.items||[]),...d.archive,...d.quick])if(typeof item.name==='string'&&!library.includes(item.name))library.push(item.name)
 }
 function loadDay(){
  day=db[date.value]||migrate({})
@@ -97,41 +97,53 @@ function go(p,i=ex){
  if(p==='log'&&!day.started){day.started=Date.now();save()}
  render();scrollTo(0,0)
 }
-function quickPanel(){
- return `<section class="quick"><div class="line"><b>Quick sets</b>${btn(day.quick.length+' logged ›',"go('quick')")}</div>
- <div class="shortcuts">${quickNames.map((n,i)=>btn(`<strong>${sum(day.quick.filter(x=>x.name===n),x=>x.r)} <em>+</em></strong>${['Push-ups','Pull-ups','DB rows'][i]}`,`quickForm(${i})`)).join('')}</div>
- ${btn('+ Log another exercise','quickForm(3)','wide')}</section>`
+function quickTotal(rows,name){
+ return sum(rows.filter(x=>x.name===name),x=>x.r)
 }
+function quickPanel(){
+ const names=[...new Set([...quickNames,...day.quick.map(x=>x.name)])]
+ return `<section class="quick"><div class="line"><b>Home exercises</b>${btn('Daily log ›',"go('quick')")}</div>
+ <small>Totals for ${date.value===today?'today':date.value}</small>
+ <div class="home-exercise-list">${names.map(n=>{
+ const rows=day.quick.filter(x=>x.name===n),total=quickTotal(rows,n),weight=rows.at(-1)?.w
+ const unit=info(n).unit==='sec'?'sec':'reps'
+ return `<button class="home-exercise-row" type="button" onclick="quickForm(${library.indexOf(n)})"><span>${esc(n)}${Number(weight)>0?'<small>Last weight · '+Number(weight)+' lb</small>':''}</span><b>${total} <small>${unit}</small></b><span class="home-add" aria-label="Add">+</span></button>`
+ }).join('')}</div>${btn('+ Log another exercise','quickForm(-1)','wide')}</section>`
+}
+function homeWeightVisible(name,weight){return !['Push-ups','Pull-ups'].includes(name)||Number(weight)>0}
 function quickForm(i,index=-1){
  const item=day.quick[index]
- const name=item?.name||library[i]
+ const name=item?.name||library[i]||quickNames[0]
  const last=item||day.quick.filter(x=>x.name===name).at(-1)||past(name).at(-1)
- popup(index<0?'Quick set':'Edit set',`<form onsubmit="saveQuick(event,${index})">
- <label>Exercise<select name="exercise" onchange="setQuickDefaults(this.form)">${opts(library,name)}</select></label>
- <div class="line"><label><span id="repLabel">${info(name).unit==='sec'?'Seconds':'Reps'}</span><input required inputmode="numeric" name="r" type="number" min="1" value="${last?.r||10}" onfocus="this.select()"></label>
- <label>Load, lb<input name="w" inputmode="decimal" type="number" min="0" step="any" value="${last?.w||0}" onfocus="this.select()"></label></div>
- <div class="line">${[5,10,15,20].map(v=>btn(v,'this.form.r.value='+v)).join('')}</div>
- <label>Time<input type="time" name="time" required value="${item?.time||new Date().toTimeString().slice(0,5)}"></label>
+ const options=[...new Set([...quickNames,...day.quick.map(x=>x.name),name,...library])]
+ popup(item?'Edit entry':'Log home exercise',`<form onsubmit="saveQuick(event,${index})">
+ <label>Exercise<select name="exercise" onchange="setQuickDefaults(this.form)">${opts(options,name)}</select></label>
+ <div class="line"><label><span id="repLabel">${info(name).unit==='sec'?'Seconds':'Reps'}</span><input required inputmode="numeric" name="r" type="number" min="1" step="1" value="${item?.r??''}" placeholder="0" onfocus="this.select()"></label>
+ <label id="quickWeightLabel" style="${homeWeightVisible(name,last?.w)?'':'display:none'}">Weight, lb<input name="w" inputmode="decimal" type="number" min="0" step="any" value="${last?.w||''}" placeholder="Optional" onfocus="this.select()"></label></div>
+ <div class="line quick-presets">${[5,10,15,20].map(v=>btn(v,'this.form.r.value='+v)).join('')}</div>
  <input name="note" placeholder="Optional note" value="${esc(item?.note||'')}">
- <button class="primary">${item?'Update':'Log set'}</button>
- ${item?btn('Delete set',`if(confirm('Delete set?')){day.quick.splice(${index},1);save();movie.close();render()}`,'wide'):''}</form>`)
+ <small>Added to the total for this date.</small>
+ <button class="primary">${item?'Update':'Add reps'}</button>
+ ${item?btn('Delete entry',`if(confirm('Delete entry?')){day.quick.splice(${index},1);save();movie.close();render()}`,'wide'):''}</form>`)
 }
 function setQuickDefaults(f){
  const name=f.exercise.value,last=day.quick.filter(x=>x.name===name).at(-1)||past(name).at(-1)
- f.w.value=last?.w||0;f.r.value=last?.r||10
+ f.w.value=last?.w||'';f.r.value=''
+ document.querySelector('#quickWeightLabel').style.display=homeWeightVisible(name,last?.w)?'':'none'
  document.querySelector('#repLabel').textContent=info(name).unit==='sec'?'Seconds':'Reps'
 }
 function saveQuick(e,i){
  e.preventDefault()
- const {exercise:name,...values}=Object.fromEntries(new FormData(e.target))
- const row={name,...values,sec:info(name).unit==='sec'}
+ const {exercise:name,r,w,note}=Object.fromEntries(new FormData(e.target))
+ if(!library.includes(name)||!Number.isInteger(Number(r))||Number(r)<1||!Number.isFinite(Number(w))||Number(w)<0)return
+ const row={...(i>=0?day.quick[i]:{}),name,r:Number(r),w:Number(w||0),note,sec:info(name).unit==='sec'}
  day.quick[i<0?day.quick.length:i]=row
  save();movie.close();render()
 }
 function quick(){
  const week=dates().filter(d=>d>=weekStart()&&d<=date.value).flatMap(d=>db[d].quick)
- return `<h1>Quick sets</h1>${quickPanel()}<h2>Daily log</h2>${day.quick.map((x,i)=>btn(`<span>${esc(x.name)}<small>${x.time} · ${esc(x.note||'')}</small></span>${formatSet(x)} ›`,'quickForm(0,'+i+')','item')).reverse().join('')||'<small>No sets logged yet</small>'}
- <h2>This week · ${week.length} sets</h2>${[...new Set(week.map(x=>x.name))].map(n=>btn(esc(n)+' · '+sum(week.filter(x=>x.name===n),x=>x.r)+(info(n).unit==='sec'?' s':' reps'),`strength(${library.indexOf(n)})`,'item')).join('')}`
+ return `<h1>Home exercises</h1>${quickPanel()}<h2>Daily log</h2>${day.quick.map((x,i)=>btn(`<span>${esc(x.name)}${x.note?'<small>'+esc(x.note)+'</small>':''}</span>${formatSet(x)} ›`,'quickForm(0,'+i+')','item')).reverse().join('')||'<small>No entries yet</small>'}
+ <h2>This week</h2>${[...new Set(week.map(x=>x.name))].map(n=>btn(esc(n)+' · '+quickTotal(week,n)+(info(n).unit==='sec'?' s':' reps'),`strength(${library.indexOf(n)})`,'item')).join('')}`
 }
 function formatSet(x){return (+x.w?x.w+' lb × ':'')+x.r+(x.sec?' s':' reps')}
 function home(){
@@ -148,7 +160,7 @@ function home(){
  ${quickPanel()}</div><div><section><div class="line"><b>Daily overview</b>${btn('Goals',"go('settings')")}</div>
  ${rings()}<div class="line">${btn('Sleep · '+(day.sleep?duration(day.sleep.minutes):'Log'),"go('sleep')")}${btn('Weight · '+(weight?weight.value+' kg':'Log'),"progressTab='Weight';go('history')")}</div></section>
  <div class="line"><h2>Workout plan</h2>${btn('Programs',"go('program')")}</div>
- ${planned?.map(e=>btn(esc(e.name)+'<small>'+ (e.rows?done(e.rows).length+'/'+e.rows.length:e.sets)+' sets</small>',"go('plan')",'item')).join('')||'<small>Use Quick sets for activity outside a workout.</small>'}</div></div>`
+ ${planned?.map(e=>btn(esc(e.name)+'<small>'+ (e.rows?done(e.rows).length+'/'+e.rows.length:e.sets)+' sets</small>',"go('plan')",'item')).join('')||'<small>Use Home exercises for activity outside a workout.</small>'}</div></div>`
 }
 function sessionList(){
  const sessions=Object.entries(programs())
@@ -504,10 +516,10 @@ function overview(){
  ${points.map(([k,x,y])=>counts[k]?`<i title="${groups[k]}" style="left:${x}%;top:${y}%;opacity:${Math.min(1,.35+counts[k]*.08)}">${counts[k]}</i>`:'').join('')}</div>`
  }
  return `<section><small>Last 7 days · working sets</small><strong>${rows.length} sets · ${volume(rows)} lb</strong>
- <p>${days.filter(d=>db[d].finished).length} workouts · ${rows.filter(x=>x.quick).length} quick sets</p>
+ <p>${days.filter(d=>db[d].finished).length} workouts · ${rows.filter(x=>x.quick).length} home entries</p>
  ${btn('Daily activity ›',"go('quick')",'wide')}</section>
  <h2>Muscle load</h2><section><div class="maps">${map(false)}${map(true)}</div><small>Estimated primary muscle · sets</small>${groups.map((n,i)=>`<div class="line reading">${n}<b>${counts[i]}</b></div>`).join('')}</section>
- <h2>Training history</h2>${dates().filter(d=>d<=date.value&&entries(db[d]).length).map(d=>btn(`${d} · ${records(db[d]).length} gym · ${db[d].quick.length} quick`,`date.value='${d}';page='home';loadDay()`,'item')).join('')}`
+ <h2>Training history</h2>${dates().filter(d=>d<=date.value&&entries(db[d]).length).map(d=>btn(`${d} · ${records(db[d]).length} gym · ${db[d].quick.length} home`,`date.value='${d}';page='home';loadDay()`,'item')).join('')}`
 }
 function strength(i){
  metric=library[i]||'Push-ups';progressTab='Strength';go('history')

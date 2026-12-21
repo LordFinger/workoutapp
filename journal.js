@@ -13,8 +13,9 @@ const paths={
  home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',
  sleep:'M21 14A9 9 0 1 1 10 3A8 8 0 0 0 21 14Z',
  food:'M4 3V9Q7 14 10 9V3M7 3V21M19 21V3Q13 7 15 13H19',
- history:'M3 20V12M10 20V6M17 20V10M3 7L10 2 17 5 22 2',
- log:'M2 10V14M5 6V18M19 6V18M22 10V14M5 12H19'
+ history:'M4 4V20H20M7 15L11 11L14 14L20 8M16 8H20V12',
+ plan:'M3 9V15M6 6V18M18 6V18M21 9V15M6 12H18',
+ log:'M3 9V15M6 6V18M18 6V18M21 9V15M6 12H18'
 }
 const icon=k=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
 const btn=(s,a,c='')=>`<button type="button" class="${c}" onclick="${a}">${s}</button>`

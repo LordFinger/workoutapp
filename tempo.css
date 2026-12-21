@@ -131,3 +131,13 @@ body:has(.workout-heading) main{padding-top:calc(8px + env(safe-area-inset-top))
 @media(max-width:360px){header .logo{display:none}header .brand{font-size:18px}header input[type=date]{width:132px}}
 @media(orientation:landscape){main{padding-inline:max(5%,env(safe-area-inset-left),env(safe-area-inset-right))}}
 
+
+/* Compact daily home exercise list and consistent navigation icons. */
+.home-exercise-list{margin:8px 0 12px;display:grid;gap:0}
+.home-exercise-row{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;align-items:center;gap:10px;text-align:left;width:100%;padding:9px 0;border-radius:0;background:transparent;border-bottom:1px solid #8b8b8b30;min-height:48px}
+.home-exercise-row>span:first-child{font-size:14px;overflow-wrap:anywhere}
+.home-exercise-row b{font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.home-exercise-row b small{display:inline;font-size:10px}
+.home-add{display:grid;place-items:center;background:#ff582d22;color:var(--red);width:32px;height:32px;border-radius:11px;font-size:22px;font-weight:600}
+.quick-presets button{flex:1}
+nav button .icon{display:block;width:22px;height:22px;flex:0 0 22px;overflow:visible;margin:0 auto}
