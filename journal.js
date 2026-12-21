@@ -1,0 +1,259 @@
+const legacyExercises=[
+ ['Band external rotation',2,15,0,60,'ybNV36DoRfY'],
+ ['Wide-grip lat pulldown',4,8,120,150,'AOpi-p0cJkc'],
+ ['Bent-over dumbbell row',3,10,45,150,'6gvmcqr226U']
+]
+const alternatives=[
+ [['Side-lying dumbbell rotation','D6FJe6rFuY0']],
+ [['Machine-assisted pull-up','lgE47t3dr2Q'],['Band-assisted pull-up','B_VkNQS5YLs'],['Single-arm dumbbell row','gfUg6qWohTk']],
+ [['T-bar row','SbZycT7Eq58'],['Seated cable row','lJoozxC0Rns']]
+]
+const choices=legacyExercises.map((e,i)=>[[e[0],e[5]],...alternatives[i]])
+const paths={
+ home:'M3 10L12 3 21 10V21H15V14H9V21H3Z',
+ sleep:'M21 14A9 9 0 1 1 10 3A8 8 0 0 0 21 14Z',
+ food:'M4 3V9Q7 14 10 9V3M7 3V21M19 21V3Q13 7 15 13H19',
+ history:'M3 20V12M10 20V6M17 20V10M3 7L10 2 17 5 22 2',
+ log:'M2 10V14M5 6V18M19 6V18M22 10V14M5 12H19'
+}
+const icon=k=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+const btn=(s,a,c='')=>`<button type="button" class="${c}" onclick="${a}">${s}</button>`
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const date=document.querySelector('#date'),app=document.querySelector('#app'),movie=document.querySelector('dialog')
+const now=new Date();let today=new Date(+now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+date.value=date.max=today
+let db={},page='home',ex=0,day,editing=-1
+const key='tempo.journal.v1'
+function warn(){document.querySelector('#warning').textContent='Storage unavailable. Changes will only last for this session.'}
+try{db=JSON.parse(localStorage.getItem(key)||'{}')}catch{warn()}
+
+const dates=()=>Object.keys(db).sort().reverse()
+const done=a=>a.filter(x=>x.done)
+
+const total=k=>+day.food.reduce((s,f)=>s+Number(f[k]),0).toFixed(1)
+const duration=m=>Math.floor(m/60)+'h '+m%60+'m'
+const short=d=>d.slice(8)+'.'+d.slice(5,7)
+function sleep(){
+ const s=day.sleep||{start:'23:00',end:'07:00',quality:'Good'}
+ return `<div class="line"><h1>Recovery</h1>${btn('Import from ChatGPT','chatImport()')}</div><form onsubmit="saveSleep(event)"><section><small>Wake date · ${short(date.value)}</small><h2 id="length"></h2>
+ <div class="line">${[['start','Bedtime'],['end','Wake time']].map(([k,t])=>`<label>${t}<input type="time" name="${k}" required value="${s[k]}" oninput="calcSleep()"></label>`).join('')}</div>
+ <label>Sleep quality<select name="quality">${['Unrated','Poor','Fair','Good','Great'].map(q=>'<option '+(s.quality===q?'selected':'')+'>'+q+'</option>').join('')}</select></label>
+ ${checkIn(s)}<button class="primary">Save check-in</button></section></form>`+dates().filter(d=>d<=date.value&&db[d].sleep).slice(0,7).map(d=>`<section class="line">${short(d)} <b>${duration(db[d].sleep.minutes)}</b>${esc(db[d].sleep.quality)}<small>Energy ${db[d].sleep.energy||"–"}/5</small></section>`).join('')
+}
+function calcSleep(){
+ const f=document.forms[0].elements
+ const mins=(1440+(f.end.valueAsNumber-f.start.valueAsNumber)/60000)%1440
+ document.querySelector('#length').textContent=mins?duration(mins):'Enter sleep times'
+ return mins
+}
+function saveSleep(e){
+ e.preventDefault();const minutes=calcSleep();if(!minutes)return
+ day.sleep={...Object.fromEntries(new FormData(e.target)),minutes};save();go('home')
+}
+function recent(){return dates().flatMap(d=>db[d].food.slice().reverse()).filter((f,i,a)=>a.findIndex(x=>x.title===f.title)===i).slice(0,3)}
+function food(){
+ const f=day.food[editing]||{}
+ return `<div class="line"><h1>Nutrition</h1>${btn('Import from ChatGPT','chatImport()')}</div>${foodTools()}<section><strong>${total('kcal')} kcal</strong><small>P ${total('p')} g · F ${total('f')} g · C ${total('c')} g</small></section>
+ <form onsubmit="saveMeal(event)"><section>
+ <div class="line"><b>${editing<0?'New meal':'Edit meal'}</b><select name="meal" style="width:130px">${['Breakfast','Lunch','Dinner','Snack'].map(m=>'<option '+(f.meal===m?'selected':'')+'>'+m+'</option>').join('')}</select></div>
+ ${portionForm(f)}<label>Food and serving<input name="title" required maxlength="75" placeholder="Omelet, 2 eggs" value="${esc(f.title||'')}"></label>
+ <label>Calories per serving<input type="number" inputmode="numeric" name="kcal" step="any" min="0" required value="${f.kcal??''}"></label>
+ <div class="line">${['p','f','c'].map((k,i)=>`<label>${['Protein','Fat','Carbs'][i]}, g<input name="${k}" type="number" step="any" min="0" inputmode="decimal" placeholder="0" value="${f[k]??''}"></label>`).join('')}</div>
+ <button class="primary">${editing<0?'Add meal':'Save'}</button>
+ ${editing>=0?btn('Delete',"if(confirm('Delete entry?')){day.food.splice(editing,1);save();go('food')}",'wide'):''}</section></form>
+ ${day.food.map((x,i)=>btn(`<span>${esc(x.title)}<small>${x.meal}</small></span>${x.kcal} kcal ›`,`editing=${i};render();scrollTo(0,0)`,'item')).join('')}
+ ${recent().length&&editing<0?'<h2>Recent meals</h2>'+recent().map((x,i)=>btn(esc(x.title)+' ＋',`fill(${i})`,'item')).join(''):''}`
+}
+function fill(i){document.forms[0].elements.grams.value="";for(const [k,v] of Object.entries(recent()[i]))if(["title","kcal","p","c","f","grams"].includes(k))document.forms[0].elements[k].value=v;scrollTo(0,0)}
+function saveMeal(e){
+ e.preventDefault();const f=Object.fromEntries(new FormData(e.target));if(!f.title.trim())return
+ if(f.favorite){
+  prefs.favorites=prefs.favorites.filter(x=>x.title!==f.title)
+  prefs.favorites.push({...f})
+ }
+ if(editing<0)day.food.push(f);else day.food[editing]=f
+ save();go('food')
+}
+function readings(id){
+ return dates().filter(d=>d<=date.value&&db[d].body?.[id]>0)
+  .map(d=>({date:d,value:db[d].body[id]}))
+}
+function saveReading(event,id){
+ event.preventDefault()
+ day.body??={}
+ day.body[id]=Number(event.target.elements.measurement.value)
+ save()
+ render()
+}
+function removeReading(d,id){
+ if(!confirm('Delete this entry for '+d+'?'))return
+ delete db[d].body[id]
+ save()
+ render()
+}
+function bodyMap(){
+ const side=position=>MEASURE_PARTS.filter(p=>p.side===position).map(p=>{
+  const last=readings(p.id)[0]
+  return `<button aria-pressed="${p.id===part}" class="${p.id===part?'checked':''}" onclick="part='${p.id}';render()">${p.label}<small>${last?last.value+' cm':'—'}</small></button>`
+ }).join('')
+
+ // Horizontal limits and height in the original 1024 × 1536 illustration.
+ const [left,right,y]={
+  neck:[457,558,207], shoulders:[300,715,333], chest:[366,646,373],
+  arm:[640,728,443], waist:[394,620,520], hips:[363,651,713],
+  thigh:[345,491,874], calf:[562,677,1155]
+ }[part]
+ const fig=`<div class="figure"><img src="tempo-body.png" alt="Body measurement guide">
+ <span class="tape" style="top:${100*y/1536}%;left:${(left-212)/6}%;width:${(right-left)/6}%"></span></div>`
+ return `<section class="map"><div>${side('left')}</div>${fig}<div>${side('right')}</div></section>`
+}
+function measurementView(){
+ const weight=progressTab==='Weight'
+ const id=weight?'weight':part
+ const unit=weight?'kg':'cm'
+ const title=weight?'Body weight':MEASURE_PARTS.find(p=>p.id===part).full
+ const entries=readings(id)
+ const latest=entries[0]
+ const currentValue=day.body?.[id]
+ let trend=''
+ if(entries.length>1){
+  const delta=+(latest.value-entries.at(-1).value).toFixed(1)
+  const points=entries.slice(0,12).reverse()
+  const low=Math.min(...points.map(p=>p.value))
+  const high=Math.max(...points.map(p=>p.value))
+  const coordinates=points.map((p,i)=>[8+i*284/(points.length-1),high===low?40:72-64*(p.value-low)/(high-low)])
+  trend=`<section><div class="line"><b>${delta>0?'+':''}${delta} ${unit} since start</b><small>${entries.length} entries</small></div>
+  <svg viewBox="0 0 300 80" role="img" aria-label="${title} trend"><polyline points="${coordinates.join(' ')}" fill="none" stroke="#ff582d" stroke-width="3"/>${coordinates.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="#191919"><title>${points[i].date} · ${points[i].value} ${unit}</title></circle>`).join('')}</svg>
+  <div class="line"><small>${points[0].date}</small><small>${latest.date}</small></div></section>`
+ }
+ return `${weight?'':bodyMap()}<section><div class="line"><b>${title}</b><small>${latest?'Latest · '+latest.value+' '+unit:'No entries yet'}</small></div>
+ <form onsubmit="saveReading(event,'${id}')"><label for="reading">${date.value} · ${unit}</label>
+ <div class="line"><input id="reading" name="measurement" type="number" inputmode="decimal" required min="0.1" step="0.1" value="${currentValue??''}" placeholder="${latest?.value??'0.0'}" onfocus="this.select()">
+ <button class="primary measureSave">${currentValue?'Update':'Save'}</button></div></form></section>${trend}
+ ${entries.length?'<h2>History</h2>':''}${entries.map(e=>`<section class="line reading">${btn(e.date,"date.value='"+e.date+"';loadDay()")}<b>${e.value} ${unit}</b><button aria-label="Delete ${e.date}" onclick="removeReading('${e.date}','${id}')">×</button></section>`).join('')}`
+}
+function chatPrompt(){
+ return `Convert my food and sleep notes into a single JSON object for my journal. Return only JSON. Default date ${date.value}, using the wake-up date for sleep. Only include what I reported. For food estimate nutrition per whole portion, use grams for protein, carbs and fat. Ask for missing portions or sleep times if unclear. Use this schema, omitting unused sections. Replace sample values with my data:
+{"date":"${date.value}","meals":[{"meal":"Breakfast","title":"Oats, 60 g","kcal":228,"protein":8,"carbs":41,"fat":4}],"sleep":{"start":"23:15","end":"07:20"}}
+Meal must be Breakfast, Lunch, Dinner or Snack. Times are 24-hour HH:MM. Optional sleep quality: Poor, Fair, Good, Great. Do not invent a quality rating.`
+}
+async function copyPrompt(){
+ try{await navigator.clipboard.writeText(chatPrompt());document.querySelector('#copy-status').textContent='Copied. Paste into ChatGPT with your notes.'}
+ catch{const area=document.querySelector('#chat-text');area.value=chatPrompt();area.select()}
+}
+function chatImport(text=''){
+ popup('Import from ChatGPT',`<p>Copy the prompt, add your food or sleep notes in ChatGPT, then paste its reply here.</p>
+ ${btn('Copy prompt','copyPrompt()','wide')}<small id="copy-status"></small>
+ <label>ChatGPT reply<textarea rows="6" id="chat-text" placeholder="Paste JSON here">${esc(text)}</textarea></label>
+ <small role="alert" id="import-error"></small>${btn('Review entries','previewImport()','primary')}`)
+}
+function parseChat(text){
+ const raw=JSON.parse(text.trim().replace(/^\x60{3}(?:json)?/i,'').replace(/\x60{3}$/,''))
+ const d=raw.date??date.value
+ if(typeof d!=='string'||!/^\d{4}-\d\d-\d\d$/.test(d)||d>today||shift(d,0)!==d)throw Error()
+ const meals=(raw.meals??[]).map(x=>{
+  if(!['Breakfast','Lunch','Dinner','Snack'].includes(x.meal)||typeof x.title!=='string'||!x.title.trim())throw Error()
+  const f={meal:x.meal,title:x.title.trim(),kcal:x.kcal,p:x.protein??x.p,c:x.carbs??x.c,f:x.fat??x.f}
+  for(const k of ['kcal','p','c','f'])if(!Number.isFinite(f[k])||f[k]<0)throw Error()
+  return f
+ })
+ const existing=db[d]||{}
+ let sleep
+ if(raw.sleep){
+  const {start,end,quality}=raw.sleep
+  function mins(t){
+   if(typeof t!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))throw Error()
+   return Number(t.slice(0,2))*60+Number(t.slice(3))
+  }
+  const minutes=(mins(end)-mins(start)+1440)%1440
+  if(!minutes||quality&&!['Poor','Fair','Good','Great'].includes(quality))throw Error()
+  sleep={...existing.sleep,start,end,minutes,quality:quality||existing.sleep?.quality||'Unrated'}
+ }
+ if(!sleep&&!meals.length)throw Error()
+ return {d,meals,sleep}
+}
+function previewImport(){
+ const text=document.querySelector('#chat-text').value
+ let parsed
+ try{parsed=parseChat(text)}catch{
+  document.querySelector('#import-error').textContent='Check the JSON, date, meal values and 24-hour times. Use Copy prompt for the format.'
+  return
+ }
+ const {d,meals,sleep}=parsed,existing=db[d]||{}
+ const seen=new Set((existing.food||[]).map(x=>x.meal+'|'+x.title.toLowerCase()))
+ const checks=meals.map((x,i)=>{
+  const signature=x.meal+'|'+x.title.toLowerCase(),duplicate=seen.has(signature)
+  seen.add(signature)
+  return `<label class="choice"><input type="checkbox" value="${i}" ${duplicate?'':'checked'}><span>${x.meal} · ${esc(x.title)}<small>${x.kcal} kcal · P ${x.p} · C ${x.c} · F ${x.f}${duplicate?' · possible duplicate':''}</small></span></label>`
+ }).join('')
+ popup('Review · '+d,checks+(sleep?`<label class="choice"><input type="checkbox" value="sleep" ${existing.sleep?'':'checked'}><span>Sleep · ${sleep.start} – ${sleep.end}<small>${duration(sleep.minutes)} · ${sleep.quality}${existing.sleep?' · replaces saved sleep':''}</small></span></label>`:'')+
+ '<button class="primary" id="apply-import">Save selected</button><button class="wide" id="edit-import">Edit reply</button>')
+ document.querySelector('#edit-import').onclick=()=>chatImport(text)
+ document.querySelector('#apply-import').onclick=()=>{
+  const picked=[...movie.querySelectorAll('input:checked')].map(x=>x.value)
+  if(!picked.length)return alert('Select an entry to import.')
+  const updated=structuredClone(db[d]||migrate({}))
+  for(const value of picked){
+   if(value==='sleep')updated.sleep=sleep
+   else updated.food.push(meals[+value])
+  }
+  try{
+   const next={...db,[d]:updated}
+   localStorage.setItem(key,JSON.stringify(next))
+   db=next
+  }catch{warn();return}
+  movie.close();date.value=d;loadDay();go(picked.some(x=>x!=='sleep')?'food':'sleep')
+ }
+}
+
+// Keep the original Gym Tracker journal intact for rollback.
+function readGymTracker(){
+ const raw=localStorage.getItem('gymtracker.v1')
+ if(!raw||localStorage.getItem('tempo.legacy.imported'))return
+ const legacy=JSON.parse(raw)
+ const days=structuredClone(db)
+ const entry=d=>days[d]??=migrate({})
+ const catalog={...SESSIONS,...legacy.sessionEdits}
+ const byId=new Map()
+ for(const session of Object.values(catalog))for(const e of session.exercises)byId.set(e.id,e)
+ for(const [d,log] of Object.entries(legacy.workouts||{})){
+  const items=[]
+  for(const [id,rows] of Object.entries(log.sets||{})){
+   if(!rows.some(r=>r.done||r.lb!==''||r.reps!==''))continue
+   const e=byId.get(id)||{name:id,rest:90,reps:10}
+   const name=log.swaps?.[id]||e.name
+   items.push({name,original:e.name,enabled:true,rest:e.rest,reps:e.reps,sec:e.unit==='sec',alts:e.alts||[],
+    rows:rows.map(r=>({r:r.reps,w:r.lb||0,done:!!r.done}))})
+  }
+  if(!items.length)continue
+  const target=entry(d)
+  if(target.items)target.archive.push(...items)
+  else{
+   target.items=items
+   target.title=catalog[legacy.sessionOverride?.[d]||legacy.schedule?.[weekday(d)]]?.name||'Gym Tracker'
+   target.finished=items.every(e=>e.rows.every(x=>x.done))
+  }
+ }
+ for(const [d,meals] of Object.entries(legacy.food||{})){
+  for(const meal of MEALS)for(const x of meals[meal.id]||[]){
+   entry(d).food.push({...x,title:x.name,meal:meal.id==='snacks'?'Snack':meal.label})
+  }
+ }
+ for(const {date:d,kg} of legacy.weights||[])(entry(d).body??={}).weight??=kg
+ for(const [part,list] of Object.entries(legacy.measures||{})){
+  for(const {date:d,cm} of list)(entry(d).body??={})[part]??=cm
+ }
+ if(!localStorage.getItem(settingsKey)){
+  prefs.program=legacy.program||'ul'
+  prefs.start=legacy.startDate||today
+  prefs.targets={...prefs.targets,...legacy.targets}
+  prefs.schedule={[prefs.program]:legacy.schedule}
+  prefs.custom=legacy.sessionEdits||{}
+  prefs.favorites=(legacy.foods||[]).map(x=>({...x,title:x.name}))
+  prefs.videos=legacy.videos||{}
+  localStorage.setItem(settingsKey,JSON.stringify(prefs))
+ }
+ localStorage.setItem(key,JSON.stringify(days))
+ db=days
+ localStorage.setItem('tempo.legacy.imported','1')
+}

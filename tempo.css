@@ -1,0 +1,133 @@
+body{font-variant-numeric:tabular-nums}
+.week,.shortcuts,.rings,.maps{display:flex;gap:6px;margin-bottom:16px}
+.week button,.shortcuts button,.rings button{flex:1;flex-direction:column;gap:3px;padding:7px 2px}
+.week button{font-size:11px;height:60px}
+.week b{font-size:16px}
+.week button:disabled{opacity:.45}
+.hero h2{max-width:66%;overflow-wrap:anywhere}
+.hero p{font-size:13px;max-width:65%}
+.quick .line button{background:none}
+.shortcuts strong{font-size:23px}
+.shortcuts button{padding:14px 0;font-size:12px}
+.shortcuts em{font-style:normal;color:#df401a}
+.quick .wide{margin:0}
+.rings{gap:1px}
+.rings button{background:none;font-size:11px}
+.rings small{font-size:10px}
+.ring{background:conic-gradient(var(--red) var(--pct),#deddd9 0);padding:4px;border-radius:50%;width:min(100%,60px);aspect-ratio:1;display:grid}
+.ring b{background:white;border-radius:50%;display:grid;place-items:center;font-size:12px}
+.maps{background:white;border-radius:14px;justify-content:center}
+.load{position:relative;aspect-ratio:.4;width:43%;max-width:152px}
+.load img{height:100%;width:100%;object-fit:cover}
+.load i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:5px;background:#ff4f20;color:#111;font-style:normal;font-weight:800;min-width:24px;text-align:center}
+#compare img{width:100%;border-radius:12px;margin-top:10px}
+.segments{flex-wrap:wrap}
+.segments button{font-size:12px}
+.setline{padding:8px 0;border-bottom:1px solid #8883}
+.setline input{font-weight:700;text-align:center}
+.rest{position:sticky;top:6px;z-index:1}
+nav{z-index:4}
+nav button{font-size:clamp(10px,2.9vw,12px)}
+header{gap:4px}
+header .brand{margin-right:auto}
+header input[type=date]{width:139px}
+dialog{max-height:85dvh}
+dialog>.line:first-child{margin-bottom:10px}
+.library{margin-top:5px}
+.library .item{margin:0}
+summary{cursor:pointer;padding:10px 0}
+#warning{color:#e34518}
+body.night{background:#111211;color:#f4f3ef;color-scheme:dark}
+.night :is(section,.item,dialog,.ring b){background:#202220;color:#fafaf8}
+.night :is(button,input,select,.segments){background:#333532;color:#fff}
+.night :is(.hero,.checked,.primary,.active){background:var(--red);color:#161513}
+.night .hero .primary{background:#151515;color:#fff}
+.night small{color:#c5c5be}
+.night .map{background:white}
+.night .map .checked small{color:#161513}
+.night .rings button{background:none}
+.night .rest{background:#582516}
+@media(max-width:380px){main{padding-inline:10px}.brand{font-size:20px}.line{gap:5px}button{padding:8px}.segments button{font-size:11px;padding:4px}.ring b{font-size:10px}}
+.choice{display:flex;align-items:center;gap:10px;min-height:44px}
+.choice input{width:22px;margin:0;min-height:22px;accent-color:var(--red)}
+@media(max-width:480px){.hero .bell{scale:.78}.hero h2{max-width:62%}.quick{padding:12px}.week{gap:3px}.week button{height:52px}.rings{margin-inline:-8px}.rings small{font-size:9px}}
+
+
+.workout-heading h1{margin:0;font-size:34px;overflow-wrap:anywhere}
+.workout-heading button{flex:none}
+.group-title{font-size:13px;color:#73736d;margin:16px 0 6px}
+.night .group-title{color:#bbb}
+.plan-meta button,.night .plan-meta button{background:transparent}
+.roster{background:white;border-radius:18px;overflow:hidden}
+.night .roster{background:#222}
+.roster button,.night .roster button,.set-grid .number,.night .set-grid .number{background:transparent;border-radius:0}
+.session-row,.exercise-row{min-height:50px;border-bottom:1px solid #8883;width:100%}
+.session-row{justify-content:flex-start;padding:8px 15px;text-align:left}
+.session-row small{margin-left:auto}
+.session-row span{font-size:22px;color:#888}
+.session-row:last-child{border:0}
+.exercise-row{display:grid;grid-template-columns:46px minmax(0,1fr) 44px;align-items:stretch}
+.exercise-name{display:block;text-align:left;padding:9px 2px;font-size:15px;line-height:1.24}
+.exercise-name small{font-size:12px;margin-top:3px}
+.skipped .exercise-name{opacity:.6}
+.pick span{display:grid;place-items:center;width:21px;height:21px;border:1px solid #8888;border-radius:7px}
+.pick[aria-pressed=true] span{background:var(--red);border-color:transparent;color:#171717}
+.pick[aria-pressed=true] span.complete{background:#c7eeaa}
+.more{letter-spacing:1px}
+.roster .add{justify-content:center}
+.single:has(.workout-dock){padding-bottom:70px}
+.workout-dock{position:fixed;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 82px);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;width:min(430px,94%);padding:6px;background:#f4f3ef;border-radius:22px;box-shadow:0 0 18px #0001;z-index:3}
+.night .workout-dock{background:#111}
+.workout-dock .launch,.night .launch{background:var(--red);color:#181818;flex:1;font-size:16px}
+.set-table{padding:12px;margin-top:12px}
+.set-grid{display:grid;grid-template-columns:32px 1.25fr 1fr .85fr 44px;gap:5px;align-items:center;text-align:center;padding:4px 0}
+.set-grid input{padding:6px 1px;font-size:17px;font-weight:600;text-align:center;border-radius:10px}
+.set-grid small{grid-column:2/-1;text-align:left;font-size:12px}
+.set-grid .number{padding:0}
+.set-grid.target .number{color:#df4619;font-weight:800}
+.set-grid.target input{box-shadow:inset 0 0 0 1px var(--red)}
+.set-grid.labels{font-size:12px}
+.weight-tools{padding:8px 0;border-block:1px solid #8883;margin:8px 0}
+.weight-tools small{margin-right:auto}
+.library .item,.night .library .item{background:none;border:0;border-radius:0;padding:8px}
+.library{border-bottom:1px solid #8883}
+
+
+body:has(.workout-dock)::after{content:"";position:fixed;bottom:0;left:0;right:0;height:calc(154px + max(14px,env(safe-area-inset-bottom)));background:linear-gradient(transparent,#f4f3ef 12%);pointer-events:none;z-index:2}
+.night:has(.workout-dock)::after{background:linear-gradient(transparent,#111 12%)}
+body:has(.workout-dock) .workout-dock{box-shadow:none}
+html:has(.workout-dock){scroll-padding-bottom:190px}
+@media(max-width:600px){
+ body:has(.workout-heading) main{padding-top:8px}
+ body:has(.workout-heading) header{padding-bottom:8px;margin-bottom:10px}
+ .workout-heading h1{font-size:30px}
+ .exercise-name{padding:7px 2px}
+ .exercise-name b{font-weight:600}
+}
+
+
+/* iPhone safe areas and touch input */
+html{-webkit-text-size-adjust:100%;scroll-padding-bottom:110px}
+main{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+button,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,textarea,select{min-width:0;font-size:16px}
+textarea{display:block;width:100%;border:1px solid #8887;border-radius:12px;padding:10px;font:16px/1.4 -apple-system,sans-serif;background:transparent;color:inherit}
+dialog{max-height:calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+body:has(dialog[open]){overflow:hidden}
+body:has(.workout-heading) main{padding-top:calc(8px + env(safe-area-inset-top))}
+@media(max-width:600px){
+ header input[type=date]{font-size:16px;padding:6px 3px;width:142px}
+ header .brand{font-size:22px;letter-spacing:-1px}
+ header button{min-width:44px}
+ .line>button{min-height:44px}
+ input[type=time]{min-width:0;max-width:100%;appearance:none}
+ .rest{top:env(safe-area-inset-top)}
+ dialog .choice{margin:5px 0}
+ .set-grid input{min-width:0}
+ .segments button{font-size:11px}
+ .line:has(>#timer){flex-wrap:wrap}
+}
+@media(max-width:360px){header .logo{display:none}header .brand{font-size:18px}header input[type=date]{width:132px}}
+@media(orientation:landscape){main{padding-inline:max(5%,env(safe-area-inset-left),env(safe-area-inset-right))}}
+
