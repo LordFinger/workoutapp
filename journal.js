@@ -52,17 +52,33 @@ function saveSleep(e){
  day.sleep={...Object.fromEntries(new FormData(e.target)),minutes};save();go('home')
 }
 function recent(){return dates().flatMap(d=>db[d].food.slice().reverse()).filter((f,i,a)=>a.findIndex(x=>x.title===f.title)===i).slice(0,3)}
+// Group the selected day's food log without changing stored entries or sync.
+function mealDiary(){
+ const fmt=v=>String(Math.round((Number(v)||0)*10)/10)
+ const macros=x=>'P '+fmt(x.p)+' g · F '+fmt(x.f)+' g · C '+fmt(x.c)+' g'
+ const groups=['Breakfast','Lunch','Dinner','Snack']
+ const cards=groups.map(meal=>{
+  const rows=day.food.map((x,i)=>({x,i})).filter(({x})=>x.meal===meal)
+  if(!rows.length)return ''
+  const totals=Object.fromEntries(['kcal','p','f','c'].map(k=>[k,rows.reduce((n,{x})=>n+(Number(x[k])||0),0)]))
+  return `<section class="meal-group"><div class="line meal-heading"><b>${meal==='Snack'?'Snacks':meal}</b><b>${fmt(totals.kcal)} kcal</b></div><small class="meal-total">${macros(totals)}</small>
+  ${rows.map(({x,i})=>`<button type="button" class="meal-entry" onclick="editing=${i};render();document.querySelector('#meal-editor').scrollIntoView({block:'start'})"><span><b>${esc(x.title)}</b><small>${macros(x)}</small></span><span class="meal-energy">${fmt(x.kcal)} kcal <span aria-hidden="true">›</span></span></button>`).join('')}</section>`
+ }).join('')
+ return '<h2>Food diary · '+esc(date.value)+'</h2>'+(cards||'<section><small>No meals logged for this date.</small></section>')
+}
 function food(){
  const f=day.food[editing]||{}
  return `<div class="line"><h1>Nutrition</h1>${btn('Import from ChatGPT','chatImport()')}</div>${foodTools()}<section><strong>${total('kcal')} kcal</strong><small>P ${total('p')} g · F ${total('f')} g · C ${total('c')} g</small></section>
- <form onsubmit="saveMeal(event)"><section>
+ ${editing<0?mealDiary():''}
+ <form id="meal-editor" onsubmit="saveMeal(event)"><section>
  <div class="line"><b>${editing<0?'New meal':'Edit meal'}</b><select name="meal" style="width:130px">${['Breakfast','Lunch','Dinner','Snack'].map(m=>'<option '+(f.meal===m?'selected':'')+'>'+m+'</option>').join('')}</select></div>
  ${portionForm(f)}<label>Food and serving<input name="title" required maxlength="75" placeholder="Omelet, 2 eggs" value="${esc(f.title||'')}"></label>
  <label>Calories per serving<input type="number" inputmode="numeric" name="kcal" step="any" min="0" required value="${f.kcal??''}"></label>
  <div class="line">${['p','f','c'].map((k,i)=>`<label>${['Protein','Fat','Carbs'][i]}, g<input name="${k}" type="number" step="any" min="0" inputmode="decimal" placeholder="0" value="${f[k]??''}"></label>`).join('')}</div>
  <button class="primary">${editing<0?'Add meal':'Save'}</button>
  ${editing>=0?btn('Delete',"if(confirm('Delete entry?')){day.food.splice(editing,1);save();go('food')}",'wide'):''}</section></form>
- ${day.food.map((x,i)=>btn(`<span>${esc(x.title)}<small>${x.meal}</small></span>${x.kcal} kcal ›`,`editing=${i};render();scrollTo(0,0)`,'item')).join('')}
+
+ ${editing>=0?btn('Cancel edit',"go('food')",'wide')+mealDiary():''}
  ${recent().length&&editing<0?'<h2>Recent meals</h2>'+recent().map((x,i)=>btn(esc(x.title)+' ＋',`fill(${i})`,'item')).join(''):''}`
 }
 function fill(i){document.forms[0].elements.grams.value="";for(const [k,v] of Object.entries(recent()[i]))if(["title","kcal","p","c","f","grams"].includes(k))document.forms[0].elements[k].value=v;scrollTo(0,0)}

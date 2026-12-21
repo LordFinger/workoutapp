@@ -143,3 +143,6 @@ body:has(.workout-heading) main{padding-top:calc(8px + env(safe-area-inset-top))
 nav button .icon{display:block;width:22px;height:22px;flex:0 0 22px;overflow:visible;margin:0 auto}
 
 .measureUnits{align-items:end;gap:10px}.measureUnits label{flex:1;min-width:0}.measureUnits input{width:100%}.map button small{font-size:10px;white-space:normal;overflow-wrap:normal}
+
+/* Daily nutrition diary */
+.meal-heading{align-items:baseline}.meal-heading b{font-size:17px}.meal-total{margin:5px 0 9px}.meal-entry,.night .meal-entry{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;background:transparent;border-radius:0;border-top:1px solid #8883;padding:12px 0;gap:10px}.meal-entry>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.meal-entry b{font-size:14px}.meal-entry small{margin-top:4px;font-size:12px}.meal-energy{white-space:nowrap;font-size:13px}.meal-energy span{color:#888}.meal-group{margin-bottom:10px}#meal-editor{scroll-margin-top:16px}
