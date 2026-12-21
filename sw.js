@@ -1,8 +1,8 @@
-const version='workoutapp-ios-v7'
+const version='workoutapp-ios-v8'
 const scope=self.registration.scope
 const files=['./',...(location.hostname==='127.0.0.1'?[]:['index.html']),'journal.js','cloud.js','program.js','tempo.css','tempo.js','tempo-body.png','tempo-back.png','manifest.webmanifest','icon.png'].map(file=>new URL(file,scope).href)
 self.addEventListener('install',event=>event.waitUntil(
- caches.open(version).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting())
+ caches.open(version).then(cache=>cache.addAll(files.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())
 ))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await self.clients.claim()
@@ -17,7 +17,7 @@ self.addEventListener('fetch',event=>{
  event.respondWith((async()=>{
   const cache=await caches.open(version)
   try{
-   const response=await fetch(event.request)
+   const response=await fetch(event.request,{cache:'no-cache'})
    if(response.ok){await cache.put(url.href,response.clone());return response}
    return await cache.match(url.href)||response
   }catch{return cache.match(url.href)}

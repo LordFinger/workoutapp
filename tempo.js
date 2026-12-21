@@ -691,4 +691,4 @@ function render(){
  document.querySelector('nav').innerHTML=[['home','Home'],['plan','Workout'],['food','Nutrition'],['sleep','Recovery'],['history','Progress']].map(([p,t])=>btn(icon(p)+t,`go('${p}')`,p===active?'active':'')).join('')
 }
 loadDay()
-if('serviceWorker' in navigator&&location.port!=='8137'&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
+if('serviceWorker' in navigator&&location.port!=='8137'&&location.protocol!=='file:'){ const hadController=!!navigator.serviceWorker.controller; let reloading=false; navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloading){reloading=true;location.reload()}}); navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}) }
