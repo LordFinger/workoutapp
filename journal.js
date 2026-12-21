@@ -81,8 +81,10 @@ function readings(id){
 }
 function saveReading(event,id){
  event.preventDefault()
+ const value=Number(event.target.elements.measurement.value)
+ if(!Number.isFinite(value)||value<=0||!(id==='weight'||MEASURE_PARTS.some(p=>p.id===id)))return
  day.body??={}
- day.body[id]=Number(event.target.elements.measurement.value)
+ day.body[id]=value
  save()
  render()
 }
@@ -92,10 +94,15 @@ function removeReading(d,id){
  save()
  render()
 }
+function selectBodyPart(id){
+ if(!MEASURE_PARTS.some(p=>p.id===id))return
+ measurePart=id
+ render()
+}
 function bodyMap(){
  const side=position=>MEASURE_PARTS.filter(p=>p.side===position).map(p=>{
   const last=readings(p.id)[0]
-  return `<button aria-pressed="${p.id===part}" class="${p.id===part?'checked':''}" onclick="part='${p.id}';render()">${p.label}<small>${last?last.value+' cm':'—'}</small></button>`
+  return `<button type="button" aria-pressed="${p.id===measurePart}" class="${p.id===measurePart?'checked':''}" onclick="selectBodyPart('${p.id}')">${p.label}<small>${last?last.value+' cm':'—'}</small></button>`
  }).join('')
 
  // Horizontal limits and height in the original 1024 × 1536 illustration.
@@ -103,16 +110,16 @@ function bodyMap(){
   neck:[457,558,207], shoulders:[300,715,333], chest:[366,646,373],
   arm:[640,728,443], waist:[394,620,520], hips:[363,651,713],
   thigh:[345,491,874], calf:[562,677,1155]
- }[part]
+ }[measurePart]||[394,620,520]
  const fig=`<div class="figure"><img src="tempo-body.png" alt="Body measurement guide">
  <span class="tape" style="top:${100*y/1536}%;left:${(left-212)/6}%;width:${(right-left)/6}%"></span></div>`
  return `<section class="map"><div>${side('left')}</div>${fig}<div>${side('right')}</div></section>`
 }
 function measurementView(){
  const weight=progressTab==='Weight'
- const id=weight?'weight':part
+ const id=weight?'weight':measurePart
  const unit=weight?'kg':'cm'
- const title=weight?'Body weight':MEASURE_PARTS.find(p=>p.id===part).full
+ const title=weight?'Body weight':(MEASURE_PARTS.find(p=>p.id===measurePart)?.full||'Waist')
  const entries=readings(id)
  const latest=entries[0]
  const currentValue=day.body?.[id]
@@ -128,7 +135,7 @@ function measurementView(){
   <div class="line"><small>${points[0].date}</small><small>${latest.date}</small></div></section>`
  }
  return `${weight?'':bodyMap()}<section><div class="line"><b>${title}</b><small>${latest?'Latest · '+latest.value+' '+unit:'No entries yet'}</small></div>
- <form onsubmit="saveReading(event,'${id}')"><label for="reading">${date.value} · ${unit}</label>
+ <form onsubmit="saveReading(event,'${id}')"><label for="reading">${title} · ${date.value} · ${unit}</label>
  <div class="line"><input id="reading" name="measurement" type="number" inputmode="decimal" required min="0.1" step="0.1" value="${currentValue??''}" placeholder="${latest?.value??'0.0'}" onfocus="this.select()">
  <button class="primary measureSave">${currentValue?'Update':'Save'}</button></div></form></section>${trend}
  ${entries.length?'<h2>History</h2>':''}${entries.map(e=>`<section class="line reading">${btn(e.date,"date.value='"+e.date+"';loadDay()")}<b>${e.value} ${unit}</b><button aria-label="Delete ${e.date}" onclick="removeReading('${e.date}','${id}')">×</button></section>`).join('')}`
@@ -290,8 +297,8 @@ function readGymTracker(){
   }
  }
  for(const {date:d,kg} of legacy.weights||[])(entry(d).body??={}).weight??=kg
- for(const [part,list] of Object.entries(legacy.measures||{})){
-  for(const {date:d,cm} of list)(entry(d).body??={})[part]??=cm
+ for(const [measurePart,list] of Object.entries(legacy.measures||{})){
+  for(const {date:d,cm} of list)(entry(d).body??={})[measurePart]??=cm
  }
  if(!localStorage.getItem(settingsKey)){
   prefs.program=legacy.program||'ul'

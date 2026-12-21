@@ -1,7 +1,7 @@
 const settingsKey='tempo.settings.2'
 const defaults={program:'ul',start:today,weeks:8,light:2,custom:{},schedule:{},targets:{kcal:2200,p:150,f:75,c:230,water:2500},favorites:[]}
 let prefs={...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}
-let progressTab='Overview',part='waist',metric='Push-ups',wake,backupDate=''
+let progressTab='Overview',measurePart='waist',metric='Push-ups',wake,backupDate=''
 const sum=(rows,fn)=>rows.reduce((n,x)=>n+Number(fn(x)||0),0)
 const shift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
 const weekday=d=>new Date(d).getUTCDay()
@@ -507,7 +507,7 @@ function muscle(n){
 }
 function overview(){
  const days=dates().filter(d=>d<=date.value&&d>=shift(date.value,-6))
- const rows=days.flatMap(d=>work(db[d]))
+ const rows=days.flatMap(d=>records(db[d]).filter(x=>!x.warm))
  const groups=['Chest','Shoulders','Arms','Back','Core','Quads','Posterior chain','Calves']
  const counts=groups.map(n=>rows.filter(x=>muscle(x.name)===n).length)
  function map(back){
@@ -515,10 +515,8 @@ function overview(){
  return `<div class="load"><img src="tempo-${back?'back':'body'}.png" alt="${back?'Back':'Front'}">
  ${points.map(([k,x,y])=>counts[k]?`<i title="${groups[k]}" style="left:${x}%;top:${y}%;opacity:${Math.min(1,.35+counts[k]*.08)}">${counts[k]}</i>`:'').join('')}</div>`
  }
- return `<section><small>Last 7 days · working sets</small><strong>${rows.length} sets · ${volume(rows)} lb</strong>
- <p>${days.filter(d=>db[d].finished).length} workouts · ${rows.filter(x=>x.quick).length} home entries</p>
- ${btn('Daily activity ›',"go('quick')",'wide')}</section>
- <h2>Muscle load</h2><section><div class="maps">${map(false)}${map(true)}</div><small>Estimated primary muscle · sets</small>${groups.map((n,i)=>`<div class="line reading">${n}<b>${counts[i]}</b></div>`).join('')}</section>
+ return `<section><small>Last 7 days</small><strong>${days.filter(d=>db[d].finished||records(db[d]).some(x=>!x.warm)).length} gym training days</strong></section>
+ <h2>Muscle load</h2><section><div class="maps">${map(false)}${map(true)}</div><small>Estimated primary muscle · gym working sets, last 7 days</small>${groups.map((n,i)=>`<div class="line reading">${n}<b>${counts[i]}</b></div>`).join('')}</section>
  <h2>Training history</h2>${dates().filter(d=>d<=date.value&&entries(db[d]).length).map(d=>btn(`${d} · ${records(db[d]).length} gym · ${db[d].quick.length} home`,`date.value='${d}';page='home';loadDay()`,'item')).join('')}`
 }
 function strength(i){
