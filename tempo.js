@@ -33,6 +33,7 @@ function save(){
   }
   localStorage.setItem(settingsKey,JSON.stringify(prefs))
   localStorage.setItem(key,JSON.stringify(db))
+  if(typeof scheduleJournalSync==='function')scheduleJournalSync(true);
   return true
  }catch{warn();return false}
 }
@@ -96,6 +97,7 @@ function go(p,i=ex){
  }
  if(p==='log'&&!day.started){day.started=Date.now();save()}
  render();scrollTo(0,0)
+ if(typeof scheduleJournalSync==='function')scheduleJournalSync();
 }
 function quickTotal(rows,name){
  return sum(rows.filter(x=>x.name===name),x=>x.r)
@@ -431,7 +433,7 @@ function foodTools(){
 }
 function copyMeals(){
  if(!confirm('Append all meals from yesterday?'))return
- day.food.push(...structuredClone(db[shift(date.value,-1)].food));save();render()
+ day.food.push(...structuredClone(db[shift(date.value,-1)].food).map(({source_id,...meal})=>meal));save();render()
 }
 function portionForm(f){
  return `<label>Food library · approximate per 100 g<select onchange="chooseFood(this)"><option value="">Manual entry</option>${foods.map(([n],i)=>`<option value="${i}">${n}</option>`).join('')}${prefs.favorites.map((x,i)=>`<option value="s${i}">★ ${esc(x.title)}</option>`).join('')}</select></label>
