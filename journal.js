@@ -71,7 +71,7 @@ function saveMeal(e){
   prefs.favorites=prefs.favorites.filter(x=>x.title!==f.title)
   prefs.favorites.push({...f})
  }
- if(editing<0)day.food.push(f);else day.food[editing]=f
+ if(editing<0)day.food.push(f);else {if(day.food[editing].source_id)f.source_id=day.food[editing].source_id;day.food[editing]=f}
  save();go('food')
 }
 function readings(id){
@@ -141,9 +141,59 @@ async function copyPrompt(){
  try{await navigator.clipboard.writeText(chatPrompt());document.querySelector('#copy-status').textContent='Copied. Paste into ChatGPT with your notes.'}
  catch{const area=document.querySelector('#chat-text');area.value=chatPrompt();area.select()}
 }
+
+// Private cloud inbox: credentials and access tokens are never persisted in the journal.
+const cloudInboxUrl = "https://gozravxvayovyqlwqwqf.supabase.co"
+const cloudInboxKey = "sb_publishable_69kv2GF0DtfbgSvA74LEvg_WK0RVa5_"
+function cloudImport(){
+ popup('Cloud nutrition inbox',`<p>Sign in to download ChatGPT nutrition for the selected journal date. Your existing entries stay on this device.</p>
+ <form id="cloud-login"><label>Email<input name="email" type="email" autocomplete="username" required></label>
+ <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+ <label>Journal date<input name="logDate" type="date" value="${date.value}" max="${today}" required></label>
+ <small id="cloud-status" role="status"></small><button class="primary" type="submit">Download and review</button></form>
+ ${btn('Back to JSON import','chatImport()','wide')}`)
+ document.querySelector('#cloud-login').addEventListener('submit',downloadCloudNutrition)
+}
+async function cloudRequest(path, options={}){
+ const response=await fetch(cloudInboxUrl+path,{...options,cache:'no-store',credentials:'omit',headers:{apikey:cloudInboxKey,...options.headers}})
+ if(!response.ok)throw Error('Cloud request failed ('+response.status+').')
+ return response
+}
+async function downloadCloudNutrition(event){
+ event.preventDefault()
+ const form=event.currentTarget, status=form.querySelector('#cloud-status'), button=form.querySelector('button')
+ const email=form.elements.email.value.trim(), password=form.elements.password.value, d=form.elements.logDate.value
+ form.elements.password.value=''
+ if(!/^\d{4}-\d\d-\d\d$/.test(d)||d>today||shift(d,0)!==d){status.textContent='Choose a valid journal date.';return}
+ button.disabled=true;status.textContent='Connecting securely…'
+ let token, loginComplete=false
+ try{
+  const auth=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})})
+  token=(await auth.json()).access_token
+  if(typeof token!=='string'||!token)throw Error('Missing session')
+  loginComplete=true
+  const query=new URLSearchParams({select:'source_id,meal,title,kcal,p,c,f',log_date:'eq.'+d,order:'source_id.asc'})
+  const response=await cloudRequest('/rest/v1/nutrition_logs?'+query,{headers:{Authorization:'Bearer '+token}})
+  const rows=await response.json()
+  if(!Array.isArray(rows))throw Error('Invalid response')
+  if(!form.isConnected||!movie.open)return
+  if(!rows.length){status.textContent='No cloud entries for this date. Check your account and selected date.';return}
+  const text=JSON.stringify({date:d,meals:rows})
+  // Validate and reuse the existing reviewed, non-destructive import flow.
+  parseChat(text)
+  chatImport(text)
+  previewImport()
+ }catch{
+  if(form.isConnected)status.textContent=loginComplete?'Could not retrieve entries. Check your connection and try again.':'Sign-in failed. Check your account, password and internet connection.'
+ }finally{
+  if(token){try{await cloudRequest('/auth/v1/logout?scope=local',{method:'POST',headers:{Authorization:'Bearer '+token}})}catch{}}
+  button.disabled=false
+ }
+}
+
 function chatImport(text=''){
  popup('Import from ChatGPT',`<p>Copy the prompt, add your food or sleep notes in ChatGPT, then paste its reply here.</p>
- ${btn('Copy prompt','copyPrompt()','wide')}<small id="copy-status"></small>
+ ${btn('Download from private cloud','cloudImport()','wide')}${btn('Copy prompt','copyPrompt()','wide')}<small id="copy-status"></small>
  <label>ChatGPT reply<textarea rows="6" id="chat-text" placeholder="Paste JSON here">${esc(text)}</textarea></label>
  <small role="alert" id="import-error"></small>${btn('Review entries','previewImport()','primary')}`)
 }
@@ -155,6 +205,7 @@ function parseChat(text){
   if(!['Breakfast','Lunch','Dinner','Snack'].includes(x.meal)||typeof x.title!=='string'||!x.title.trim())throw Error()
   const f={meal:x.meal,title:x.title.trim(),kcal:x.kcal,p:x.protein??x.p,c:x.carbs??x.c,f:x.fat??x.f}
   for(const k of ['kcal','p','c','f'])if(!Number.isFinite(f[k])||f[k]<0)throw Error()
+  if(typeof x.source_id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(x.source_id))f.source_id=x.source_id
   return f
  })
  const existing=db[d]||{}
@@ -181,9 +232,11 @@ function previewImport(){
  }
  const {d,meals,sleep}=parsed,existing=db[d]||{}
  const seen=new Set((existing.food||[]).map(x=>x.meal+'|'+x.title.toLowerCase()))
+ const seenIds=new Set((existing.food||[]).map(x=>x.source_id).filter(Boolean))
  const checks=meals.map((x,i)=>{
-  const signature=x.meal+'|'+x.title.toLowerCase(),duplicate=seen.has(signature)
+  const signature=x.meal+'|'+x.title.toLowerCase(),duplicate=seen.has(signature)||(x.source_id&&seenIds.has(x.source_id))
   seen.add(signature)
+  if(x.source_id)seenIds.add(x.source_id)
   return `<label class="choice"><input type="checkbox" value="${i}" ${duplicate?'':'checked'}><span>${x.meal} · ${esc(x.title)}<small>${x.kcal} kcal · P ${x.p} · C ${x.c} · F ${x.f}${duplicate?' · possible duplicate':''}</small></span></label>`
  }).join('')
  popup('Review · '+d,checks+(sleep?`<label class="choice"><input type="checkbox" value="sleep" ${existing.sleep?'':'checked'}><span>Sleep · ${sleep.start} – ${sleep.end}<small>${duration(sleep.minutes)} · ${sleep.quality}${existing.sleep?' · replaces saved sleep':''}</small></span></label>`:'')+
