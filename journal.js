@@ -142,58 +142,54 @@ async function copyPrompt(){
  catch{const area=document.querySelector('#chat-text');area.value=chatPrompt();area.select()}
 }
 
-// Private cloud inbox: credentials and access tokens are never persisted in the journal.
-const cloudInboxUrl = "https://gozravxvayovyqlwqwqf.supabase.co"
-const cloudInboxKey = "sb_publishable_69kv2GF0DtfbgSvA74LEvg_WK0RVa5_"
+// Private GitHub inbox. The read-only token stays in memory for this app session.
+const githubInboxRepo = 'LordFinger/workoutapp-data'
+let githubInboxToken = ''
 function cloudImport(){
- popup('Cloud nutrition inbox',`<p>Sign in to download ChatGPT nutrition for the selected journal date. Your existing entries stay on this device.</p>
- <form id="cloud-login"><label>Email<input name="email" type="email" autocomplete="username" required></label>
- <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+ popup('Private GitHub inbox',`<p>Download ChatGPT nutrition for the selected date. Your existing journal stays on this device.</p>
+ <form id="cloud-login"><label>GitHub read-only token<input name="token" type="password" autocomplete="off" spellcheck="false" ${githubInboxToken?'placeholder="Session token connected"':'required'}></label>
+ <small>Use a fine-grained token limited to workoutapp-data (Contents: read-only). Never paste it into chat.</small>
  <label>Journal date<input name="logDate" type="date" value="${date.value}" max="${today}" required></label>
  <small id="cloud-status" role="status"></small><button class="primary" type="submit">Download and review</button></form>
+ ${githubInboxToken?btn('Forget token','githubInboxToken=\'\';cloudImport()','wide'):''}
  ${btn('Back to JSON import','chatImport()','wide')}`)
  document.querySelector('#cloud-login').addEventListener('submit',downloadCloudNutrition)
 }
-async function cloudRequest(path, options={}){
- const response=await fetch(cloudInboxUrl+path,{...options,cache:'no-store',credentials:'omit',headers:{apikey:cloudInboxKey,...options.headers}})
- if(!response.ok)throw Error('Cloud request failed ('+response.status+').')
- return response
-}
 async function downloadCloudNutrition(event){
  event.preventDefault()
- const form=event.currentTarget, status=form.querySelector('#cloud-status'), button=form.querySelector('button')
- const email=form.elements.email.value.trim(), password=form.elements.password.value, d=form.elements.logDate.value
- form.elements.password.value=''
+ const form=event.currentTarget,status=form.querySelector('#cloud-status'),button=form.querySelector('button')
+ const token=form.elements.token.value.trim()||githubInboxToken,d=form.elements.logDate.value
+ form.elements.token.value=''
+ if(!/^github_pat_[A-Za-z0-9_]+$/.test(token)){status.textContent='Enter a fine-grained GitHub personal access token.';return}
  if(!/^\d{4}-\d\d-\d\d$/.test(d)||d>today||shift(d,0)!==d){status.textContent='Choose a valid journal date.';return}
  button.disabled=true;status.textContent='Connecting securely…'
- let token, loginComplete=false
  try{
-  const auth=await cloudRequest('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})})
-  token=(await auth.json()).access_token
-  if(typeof token!=='string'||!token)throw Error('Missing session')
-  loginComplete=true
-  const query=new URLSearchParams({select:'source_id,meal,title,kcal,p,c,f',log_date:'eq.'+d,order:'source_id.asc'})
-  const response=await cloudRequest('/rest/v1/nutrition_logs?'+query,{headers:{Authorization:'Bearer '+token}})
-  const rows=await response.json()
-  if(!Array.isArray(rows))throw Error('Invalid response')
+  const response=await fetch('https://api.github.com/repos/'+githubInboxRepo+'/contents/nutrition/'+d+'.json?ref=main',{
+   method:'GET',cache:'no-store',credentials:'omit',redirect:'error',
+   headers:{Accept:'application/vnd.github.raw+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'}
+  })
   if(!form.isConnected||!movie.open)return
-  if(!rows.length){status.textContent='No cloud entries for this date. Check your account and selected date.';return}
-  const text=JSON.stringify({date:d,meals:rows})
-  // Validate and reuse the existing reviewed, non-destructive import flow.
+  if(response.status===401){githubInboxToken='';status.textContent='Token expired or invalid.';return}
+  if(response.status===403||response.status===429){status.textContent='GitHub denied access or rate limited the request. Check token permissions.';return}
+  if(response.status===404){status.textContent='No file for this date, or the token lacks access to workoutapp-data.';return}
+  if(!response.ok)throw Error('Request failed')
+  const raw=await response.json()
+  if(raw.date!==d||!Array.isArray(raw.meals))throw Error('Invalid journal file')
+  const text=JSON.stringify(raw)
+  // Validate before retaining the token and showing the non-destructive review.
   parseChat(text)
+  if(!form.isConnected||!movie.open)return
+  githubInboxToken=token
   chatImport(text)
   previewImport()
  }catch{
-  if(form.isConnected)status.textContent=loginComplete?'Could not retrieve entries. Check your connection and try again.':'Sign-in failed. Check your account, password and internet connection.'
- }finally{
-  if(token){try{await cloudRequest('/auth/v1/logout?scope=local',{method:'POST',headers:{Authorization:'Bearer '+token}})}catch{}}
-  button.disabled=false
+  if(form.isConnected)status.textContent='Could not download the journal. Check your connection and file format.'
+ }finally{button.disabled=false}
  }
-}
-
+ 
 function chatImport(text=''){
  popup('Import from ChatGPT',`<p>Copy the prompt, add your food or sleep notes in ChatGPT, then paste its reply here.</p>
- ${btn('Download from private cloud','cloudImport()','wide')}${btn('Copy prompt','copyPrompt()','wide')}<small id="copy-status"></small>
+ ${btn('Download from private GitHub','cloudImport()','wide')}${btn('Copy prompt','copyPrompt()','wide')}<small id="copy-status"></small>
  <label>ChatGPT reply<textarea rows="6" id="chat-text" placeholder="Paste JSON here">${esc(text)}</textarea></label>
  <small role="alert" id="import-error"></small>${btn('Review entries','previewImport()','primary')}`)
 }
