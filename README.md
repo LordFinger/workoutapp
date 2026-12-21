@@ -6,7 +6,11 @@ Offline-first workout, nutrition, recovery and body-measurement journal. The app
 
 Host the code on GitHub Pages or another HTTPS static host. Open the site in Safari on iPhone, then use Share → Add to Home Screen. The service worker keeps the app available offline.
 
-## Private nutrition inbox
+## Supabase nutrition sync
+
+Select **Connect cloud** on your personal device and sign in to your existing Supabase account. The browser SDK remembers the session and refreshes tokens automatically. The app checks for new nutrition logs on startup, return to foreground, and periodically while open. The app uses only a publishable key and the authenticated owner-only read policy. Imported entries and their IDs stay on the device; signing out does not erase local history. Sync is one-way and never overwrites local edits; workouts and other journal entries remain local. The GitHub inbox below is a legacy manual fallback. No GitHub-to-Supabase deployment integration is required.
+
+## Private nutrition inbox (legacy fallback)
 
 ChatGPT-generated entries are stored separately in the private repository `LordFinger/workoutapp-data`, as `nutrition/YYYY-MM-DD.json`. No personal nutrition data should be committed to this public source repository.
 

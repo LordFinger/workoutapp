@@ -1,6 +1,6 @@
-const version='workoutapp-ios-v5'
+const version='workoutapp-ios-v6'
 const scope=self.registration.scope
-const files=['./',...(location.hostname==='127.0.0.1'?[]:['index.html']),'journal.js','program.js','tempo.css','tempo.js','tempo-body.png','tempo-back.png','manifest.webmanifest','icon.png'].map(file=>new URL(file,scope).href)
+const files=['./',...(location.hostname==='127.0.0.1'?[]:['index.html']),'journal.js','cloud.js','program.js','tempo.css','tempo.js','tempo-body.png','tempo-back.png','manifest.webmanifest','icon.png'].map(file=>new URL(file,scope).href)
 self.addEventListener('install',event=>event.waitUntil(
  caches.open(version).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting())
 ))

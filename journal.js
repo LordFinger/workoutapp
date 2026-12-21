@@ -189,7 +189,7 @@ async function downloadCloudNutrition(event){
  
 function chatImport(text=''){
  popup('Import from ChatGPT',`<p>Copy the prompt, add your food or sleep notes in ChatGPT, then paste its reply here.</p>
- ${btn('Download from private GitHub','cloudImport()','wide')}${btn('Copy prompt','copyPrompt()','wide')}<small id="copy-status"></small>
+ ${btn('Connect Supabase / sync','cloudAccount()','wide')}${btn('Download from private GitHub','cloudImport()','wide')}${btn('Copy prompt','copyPrompt()','wide')}<small id="copy-status"></small>
  <label>ChatGPT reply<textarea rows="6" id="chat-text" placeholder="Paste JSON here">${esc(text)}</textarea></label>
  <small role="alert" id="import-error"></small>${btn('Review entries','previewImport()','primary')}`)
 }

@@ -36,6 +36,6 @@ nav{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transfo
 .measureSave{margin:0;width:auto;padding:12px 20px;min-height:46px}
 .reading{padding:10px 14px}
 </style><link rel="stylesheet" href="tempo.css"><link rel="manifest" href="manifest.webmanifest">
-<main><header><div class="brand"><div class="logo"></div>Gym Tracker</div><input type="date" id="date" aria-label="Journal date"><button aria-label="Settings" onclick="go('settings')">⚙</button></header><div id="warning" role="alert"></div><div id="app"></div></main>
+<main><header><div class="brand"><div class="logo"></div>Gym Tracker</div><input type="date" id="date" aria-label="Journal date"><button aria-label="Settings" onclick="go('settings')">⚙</button></header><div id="warning" role="alert"></div><div class="line" style="margin-bottom:12px"><small id="supabase-status" role="status">Cloud not connected</small><button type="button" id="supabase-action">Connect cloud</button></div><div id="app"></div></main>
 <nav></nav><dialog id="movie"></dialog>
-<script src="program.js"></script><script src="journal.js"></script><script src="tempo.js"></script></html>
+<script src="program.js"></script><script src="journal.js"></script><script src="tempo.js"></script><script src="cloud.js"></script></html>
