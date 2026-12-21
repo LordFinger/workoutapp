@@ -141,3 +141,5 @@ body:has(.workout-heading) main{padding-top:calc(8px + env(safe-area-inset-top))
 .home-add{display:grid;place-items:center;background:#ff582d22;color:var(--red);width:32px;height:32px;border-radius:11px;font-size:22px;font-weight:600}
 .quick-presets button{flex:1}
 nav button .icon{display:block;width:22px;height:22px;flex:0 0 22px;overflow:visible;margin:0 auto}
+
+.measureUnits{align-items:end;gap:10px}.measureUnits label{flex:1;min-width:0}.measureUnits input{width:100%}.map button small{font-size:10px;white-space:normal;overflow-wrap:normal}

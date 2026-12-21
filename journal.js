@@ -79,9 +79,19 @@ function readings(id){
  return dates().filter(d=>d<=date.value&&db[d].body?.[id]>0)
   .map(d=>({date:d,value:db[d].body[id]}))
 }
+function roundedReading(value){return String(+Number(value).toFixed(2))}
+function bodyReading(value){return roundedReading(value)+' cm / '+roundedReading(Number(value)/2.54)+' in'}
+function syncBodyFields(input,unit){
+ const fields=input.form.elements
+ fields.sourceUnit.value=unit
+ const n=input.valueAsNumber
+ const other=unit==='in'?fields.centimeters:fields.inches
+ other.value=Number.isFinite(n)&&n>0?String(+(unit==='in'?n*2.54:n/2.54).toFixed(4)):''
+}
 function saveReading(event,id){
  event.preventDefault()
- const value=Number(event.target.elements.measurement.value)
+ const fields=event.target.elements
+ const value=id==='weight'?Number(fields.measurement.value):fields.sourceUnit.value==='in'?+(Number(fields.inches.value)*2.54).toFixed(6):Number(fields.centimeters.value)
  if(!Number.isFinite(value)||value<=0||!(id==='weight'||MEASURE_PARTS.some(p=>p.id===id)))return
  day.body??={}
  day.body[id]=value
@@ -102,7 +112,7 @@ function selectBodyPart(id){
 function bodyMap(){
  const side=position=>MEASURE_PARTS.filter(p=>p.side===position).map(p=>{
   const last=readings(p.id)[0]
-  return `<button type="button" aria-pressed="${p.id===measurePart}" class="${p.id===measurePart?'checked':''}" onclick="selectBodyPart('${p.id}')">${p.label}<small>${last?last.value+' cm':'—'}</small></button>`
+  return `<button type="button" aria-pressed="${p.id===measurePart}" class="${p.id===measurePart?'checked':''}" onclick="selectBodyPart('${p.id}')">${p.label}<small>${last?bodyReading(last.value):'—'}</small></button>`
  }).join('')
 
  // Horizontal limits and height in the original 1024 × 1536 illustration.
@@ -119,26 +129,31 @@ function measurementView(){
  const weight=progressTab==='Weight'
  const id=weight?'weight':measurePart
  const unit=weight?'kg':'cm'
+ const format=value=>weight?roundedReading(value)+' kg':bodyReading(value)
  const title=weight?'Body weight':(MEASURE_PARTS.find(p=>p.id===measurePart)?.full||'Waist')
  const entries=readings(id)
  const latest=entries[0]
  const currentValue=day.body?.[id]
  let trend=''
  if(entries.length>1){
-  const delta=+(latest.value-entries.at(-1).value).toFixed(1)
+  const delta=latest.value-entries.at(-1).value
   const points=entries.slice(0,12).reverse()
   const low=Math.min(...points.map(p=>p.value))
   const high=Math.max(...points.map(p=>p.value))
   const coordinates=points.map((p,i)=>[8+i*284/(points.length-1),high===low?40:72-64*(p.value-low)/(high-low)])
-  trend=`<section><div class="line"><b>${delta>0?'+':''}${delta} ${unit} since start</b><small>${entries.length} entries</small></div>
-  <svg viewBox="0 0 300 80" role="img" aria-label="${title} trend"><polyline points="${coordinates.join(' ')}" fill="none" stroke="#ff582d" stroke-width="3"/>${coordinates.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="#191919"><title>${points[i].date} · ${points[i].value} ${unit}</title></circle>`).join('')}</svg>
+  trend=`<section><div class="line"><b>${delta>0?'+':''}${format(delta)} since start</b><small>${entries.length} entries</small></div>
+  <svg viewBox="0 0 300 80" role="img" aria-label="${title} trend"><polyline points="${coordinates.join(' ')}" fill="none" stroke="#ff582d" stroke-width="3"/>${coordinates.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="#191919"><title>${points[i].date} · ${format(points[i].value)}</title></circle>`).join('')}</svg>
   <div class="line"><small>${points[0].date}</small><small>${latest.date}</small></div></section>`
  }
- return `${weight?'':bodyMap()}<section><div class="line"><b>${title}</b><small>${latest?'Latest · '+latest.value+' '+unit:'No entries yet'}</small></div>
- <form onsubmit="saveReading(event,'${id}')"><label for="reading">${title} · ${date.value} · ${unit}</label>
- <div class="line"><input id="reading" name="measurement" type="number" inputmode="decimal" required min="0.1" step="0.1" value="${currentValue??''}" placeholder="${latest?.value??'0.0'}" onfocus="this.select()">
- <button class="primary measureSave">${currentValue?'Update':'Save'}</button></div></form></section>${trend}
- ${entries.length?'<h2>History</h2>':''}${entries.map(e=>`<section class="line reading">${btn(e.date,"date.value='"+e.date+"';loadDay()")}<b>${e.value} ${unit}</b><button aria-label="Delete ${e.date}" onclick="removeReading('${e.date}','${id}')">×</button></section>`).join('')}`
+ return `${weight?'':bodyMap()}<section><div class="line"><b>${title}</b><small>${latest?'Latest · '+format(latest.value):'No entries yet'}</small></div>
+ <form onsubmit="saveReading(event,'${id}')">
+ ${weight?`<label for="reading">${title} · ${date.value} · kg</label>
+ <div class="line"><input id="reading" name="measurement" type="number" inputmode="decimal" required min="0.1" step="0.1" value="${currentValue??''}" placeholder="${latest?.value??'0.0'}" onfocus="this.select()"><button class="primary measureSave">${currentValue?'Update':'Save'}</button></div>`:`
+ <small>${date.value}</small><input type="hidden" name="sourceUnit" value="${currentValue!=null?'cm':'in'}">
+ <div class="line measureUnits"><label>Inches (in)<input name="inches" type="number" inputmode="decimal" required min="0.01" step="any" value="${currentValue!=null?roundedReading(currentValue/2.54):''}" placeholder="${latest?roundedReading(latest.value/2.54):'0.0'}" oninput="syncBodyFields(this,'in')" onfocus="this.select()"></label>
+ <label>Centimeters (cm)<input name="centimeters" type="number" inputmode="decimal" required min="0.01" step="any" value="${currentValue??''}" placeholder="${latest?roundedReading(latest.value):'0.0'}" oninput="syncBodyFields(this,'cm')" onfocus="this.select()"></label></div>
+ <button class="primary">${currentValue?'Update':'Save'}</button>`}</form></section>${trend}
+ ${entries.length?'<h2>History</h2>':''}${entries.map(e=>`<section class="line reading">${btn(e.date,"date.value='"+e.date+"';loadDay()")}<b>${format(e.value)}</b><button aria-label="Delete ${e.date}" onclick="removeReading('${e.date}','${id}')">×</button></section>`).join('')}`
 }
 function chatPrompt(){
  return `Convert my food and sleep notes into a single JSON object for my journal. Return only JSON. Default date ${date.value}, using the wake-up date for sleep. Only include what I reported. For food estimate nutrition per whole portion, use grams for protein, carbs and fat. Ask for missing portions or sleep times if unclear. Use this schema, omitting unused sections. Replace sample values with my data:

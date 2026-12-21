@@ -1,4 +1,4 @@
-const version='workoutapp-ios-v9'
+const version='workoutapp-ios-v10'
 const scope=self.registration.scope
 const files=['./',...(location.hostname==='127.0.0.1'?[]:['index.html']),'journal.js','cloud.js','program.js','tempo.css','tempo.js','tempo-body.png','tempo-back.png','manifest.webmanifest','icon.png'].map(file=>new URL(file,scope).href)
 self.addEventListener('install',event=>event.waitUntil(
